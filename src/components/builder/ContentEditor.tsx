@@ -5545,6 +5545,10 @@ function renderBlockFields(
           <RichFieldGroup label="Email" f={f} set={set} base="email" segments={[{ key: 'email' }]} />
           <RichFieldGroup label="Email label" f={f} set={set} base="emailLabel" segments={[{ key: 'emailLabel' }]} />
           <div style={{ height: 1, background: '#1e293b', margin: '4px 0' }} />
+          <p className="text-xs text-slate-500 font-medium">Video band (between Dare to Compare &amp; All Products) — mp4 autoplays muted on loop</p>
+          <VideoField label="Video (mp4 upload)" {...videoI18nProps(f, "videoUrl", update)} />
+          <ImageField label="Video poster / thumbnail (optional — shown before the video loads)" {...imageI18nProps(f, "videoPoster", update)} />
+          <div style={{ height: 1, background: '#1e293b', margin: '4px 0' }} />
           <p className="text-xs text-slate-500 font-medium">All Products mega-grid (grouped columns)</p>
           <RichFieldGroup label="'All Products' eyebrow label" f={f} set={set} base="allProductsTitle" segments={[{ key: 'allProductsTitle' }]} />
           <Repeater<PGroup>
