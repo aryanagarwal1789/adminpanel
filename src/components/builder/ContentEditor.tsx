@@ -5546,6 +5546,7 @@ function renderBlockFields(
           <RichFieldGroup label="Email label" f={f} set={set} base="emailLabel" segments={[{ key: 'emailLabel' }]} />
           <div style={{ height: 1, background: '#1e293b', margin: '4px 0' }} />
           <p className="text-xs text-slate-500 font-medium">Video band (between Dare to Compare &amp; All Products) — mp4 autoplays muted on loop</p>
+          <RichFieldGroup label="Header (above video — optional)" f={f} set={set} base="videoHeading" segments={[{ key: 'videoHeading' }]} />
           <VideoField label="Video (mp4 upload)" {...videoI18nProps(f, "videoUrl", update)} />
           <ImageField label="Video poster / thumbnail (optional — shown before the video loads)" {...imageI18nProps(f, "videoPoster", update)} />
           <div style={{ height: 1, background: '#1e293b', margin: '4px 0' }} />
