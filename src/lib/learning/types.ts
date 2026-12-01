@@ -4,6 +4,8 @@ export interface LearningLesson {
   description: string;
   duration: string;
   videoUrl: string;
+  /** Mux signed playback id. When set it wins over videoUrl. */
+  muxPlaybackId?: string;
   thumbnail: string;
   order: number;
   screenshots?: string[];

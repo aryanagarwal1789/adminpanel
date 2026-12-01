@@ -10,6 +10,7 @@ import {
   updateModule,
 } from "@/lib/learning/draft";
 import { newLessonId } from "@/lib/learning/ids";
+import { createMuxUpload, formatDuration, pollMuxUpload, putToMux } from "@/lib/learning/muxUpload";
 import { fetchYouTubeDuration, youTubeIdFrom } from "@/lib/learning/youtube";
 import type { LearningLesson, LearningModule } from "@/lib/learning/types";
 import { useDragReorder } from "./useDragReorder";
@@ -66,6 +67,44 @@ function LessonFields({
     edit((d) => updateLesson(d, courseId, moduleId, l.id, p));
   const [detecting, setDetecting] = useState(false);
   useAutoDuration(l.videoUrl, l.duration, (duration) => patch({ duration }));
+
+  const [mux, setMux] = useState<{ phase: "idle" | "uploading" | "processing"; pct: number }>({
+    phase: "idle",
+    pct: 0,
+  });
+  const [muxError, setMuxError] = useState("");
+  const abortRef = useRef<AbortController | null>(null);
+  useEffect(() => () => abortRef.current?.abort(), []);
+
+  const uploadToMux = async (file: File) => {
+    abortRef.current?.abort();
+    const ac = new AbortController();
+    abortRef.current = ac;
+    setMuxError("");
+    setMux({ phase: "uploading", pct: 0 });
+    const before = { muxPlaybackId: l.muxPlaybackId, videoUrl: l.videoUrl };
+    let swapped = false;
+    try {
+      const { uploadId, url } = await createMuxUpload();
+      await putToMux(url, file, (pct) => setMux({ phase: "uploading", pct }));
+      setMux({ phase: "processing", pct: 100 });
+      const r = await pollMuxUpload(uploadId, {
+        signal: ac.signal,
+        onPlaybackId: (muxPlaybackId) => {
+          swapped = true;
+          patch({ muxPlaybackId, videoUrl: "" });
+        },
+      });
+      // Always the new video's length: the playback token's expiry is derived from it.
+      if (r.durationSec) patch({ duration: formatDuration(r.durationSec) });
+    } catch (e) {
+      // Mux failed after the id was written: put the previous video back.
+      if (swapped && !ac.signal.aborted) patch(before);
+      if (!ac.signal.aborted) setMuxError(e instanceof Error ? e.message : "Upload failed");
+    } finally {
+      if (!ac.signal.aborted) setMux({ phase: "idle", pct: 0 });
+    }
+  };
 
   const detectNow = async () => {
     const id = youTubeIdFrom(l.videoUrl);
@@ -137,17 +176,68 @@ function LessonFields({
       </div>
       <div style={{ marginTop: 10 }}>
         <label style={lbl}>
-          Video URL (paste a YouTube link, or upload a direct .mp4 / HLS file; YouTube links
+          Video (paste a YouTube link, or upload to Mux for a protected video; YouTube links
           auto-fill Duration)
         </label>
-        <UploadInput
-          value={l.videoUrl}
-          onChange={(videoUrl) => patch({ videoUrl })}
-          accept="video/*"
-          preview={false}
-          allowPaste
-          placeholder="youtube.com/watch?v=… or youtu.be/… — or upload a file"
-        />
+        {l.muxPlaybackId ? (
+          <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+            <span style={{ flex: 1, fontSize: 12, color: "#cbd5e1" }}>
+              Mux video · {l.muxPlaybackId}
+            </span>
+            {mux.phase === "idle" && (
+              <label style={{ ...secBtn, cursor: "pointer" }}>
+                Replace
+                <input
+                  type="file"
+                  accept="video/*"
+                  style={{ display: "none" }}
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    e.target.value = "";
+                    if (f) void uploadToMux(f);
+                  }}
+                />
+              </label>
+            )}
+            <button
+              type="button"
+              style={dangerBtn}
+              onClick={() => patch({ muxPlaybackId: undefined })}
+            >
+              Remove
+            </button>
+          </div>
+        ) : (
+          <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+            <input
+              style={{ ...inp, flex: 1 }}
+              value={l.videoUrl}
+              onChange={(e) => patch({ videoUrl: e.target.value })}
+              placeholder="youtube.com/watch?v=… or youtu.be/…"
+            />
+            {mux.phase === "idle" && (
+              <label style={{ ...secBtn, cursor: "pointer", whiteSpace: "nowrap" }}>
+                ↑ Upload to Mux
+                <input
+                  type="file"
+                  accept="video/*"
+                  style={{ display: "none" }}
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    e.target.value = "";
+                    if (f) void uploadToMux(f);
+                  }}
+                />
+              </label>
+            )}
+          </div>
+        )}
+        {mux.phase !== "idle" && (
+          <div style={{ marginTop: 6, fontSize: 12, color: "#94a3b8" }}>
+            {mux.phase === "uploading" ? `Uploading… ${mux.pct}%` : "Processing…"}
+          </div>
+        )}
+        {muxError && <div style={{ marginTop: 6, fontSize: 12, color: "#ef4444" }}>{muxError}</div>}
       </div>
       <div style={{ marginTop: 10 }}>
         <label style={lbl}>
