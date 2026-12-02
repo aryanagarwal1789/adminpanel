@@ -145,8 +145,9 @@ function ProductDetailPage() {
       name: details.name,
       description: details.description,
       image: details.image,
-      // `{}`, not undefined: the backend keeps a missing key as-is and clears the map on an empty one.
-      imageByPortal: details.imageByPortal ?? {},
+      // null, not undefined or {}: the backend keeps a missing key as-is, and the OTP session
+      // (a minimized Mixed field) strips `{}` before it arrives. null survives and clears the map.
+      imageByPortal: details.imageByPortal ?? null,
       category: details.category,
       status: details.status || null,
       timelineStage: details.timelineStage || null,
