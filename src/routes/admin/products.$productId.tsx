@@ -145,7 +145,8 @@ function ProductDetailPage() {
       name: details.name,
       description: details.description,
       image: details.image,
-      imageByPortal: details.imageByPortal,
+      // `{}`, not undefined: the backend keeps a missing key as-is and clears the map on an empty one.
+      imageByPortal: details.imageByPortal ?? {},
       category: details.category,
       status: details.status || null,
       timelineStage: details.timelineStage || null,
