@@ -1,3 +1,5 @@
+import type { PortalImages } from "../portalImages";
+
 export interface LearningLesson {
   id: string;
   title: string;
@@ -7,6 +9,8 @@ export interface LearningLesson {
   /** Mux signed playback id. When set it wins over videoUrl. */
   muxPlaybackId?: string;
   thumbnail: string;
+  /** Optional per-portal thumbnail overrides; empty = use `thumbnail`. */
+  thumbnailByPortal?: PortalImages;
   order: number;
   screenshots?: string[];
   workflow?: { role: string; text: string }[];
@@ -33,6 +37,8 @@ export interface LearningCourse {
   accent: string;
   icon: string;
   image: string;
+  /** Optional per-portal image overrides; empty = use `image`. */
+  imageByPortal?: PortalImages;
   order: number;
   enabled: boolean;
   productId?: string;

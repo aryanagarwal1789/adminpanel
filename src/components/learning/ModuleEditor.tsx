@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { UploadInput } from "@/routes/admin/upload-input";
+import { PortalImageOverrides } from "@/components/PortalImageOverrides";
 import { useLearning } from "@/lib/learning/LearningProvider";
 import {
   addLesson,
@@ -247,6 +248,10 @@ function LessonFields({
           value={l.thumbnail}
           onChange={(thumbnail) => patch({ thumbnail })}
           accept="image/*"
+        />
+        <PortalImageOverrides
+          value={l.thumbnailByPortal}
+          onChange={(thumbnailByPortal) => patch({ thumbnailByPortal })}
         />
       </div>
       <div style={{ marginTop: 10 }}>

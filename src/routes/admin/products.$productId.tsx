@@ -3,6 +3,8 @@ import { useEffect, useState } from 'react';
 import { UploadInput } from './upload-input';
 import { usePublishOtp, PublishOtpModal } from '@/lib/otpPublish';
 import { LastUpdatedBy } from '@/lib/lastUpdated';
+import { PortalImageOverrides } from "@/components/PortalImageOverrides";
+import type { PortalImages } from "@/lib/portalImages";
 
 export const Route = createFileRoute('/admin/products/$productId')({ component: ProductDetailPage });
 
@@ -33,12 +35,14 @@ interface ProductPreview {
   description: string;
   videoUrl: string;
   thumbnail: string;
+  thumbnailByPortal?: PortalImages;
 }
 
 interface ProductDetails {
   name: string;
   description: string;
   image: string;
+  imageByPortal?: PortalImages;
   category: string;
   status: string;
   timelineStage: string;
@@ -111,6 +115,7 @@ function ProductDetailPage() {
           name: p.name ?? '',
           description: p.description ?? '',
           image: p.image ?? '',
+          imageByPortal: p.imageByPortal,
           category: p.category ?? 'applications',
           status: p.status ?? '',
           timelineStage: p.timelineStage ?? '',
@@ -123,6 +128,7 @@ function ProductDetailPage() {
             description: p.preview?.description ?? '',
             videoUrl: p.preview?.videoUrl ?? '',
             thumbnail: p.preview?.thumbnail ?? '',
+            thumbnailByPortal: p.preview?.thumbnailByPortal,
           },
         });
         setItems(p.sidebar ?? []);
@@ -139,6 +145,7 @@ function ProductDetailPage() {
       name: details.name,
       description: details.description,
       image: details.image,
+      imageByPortal: details.imageByPortal,
       category: details.category,
       status: details.status || null,
       timelineStage: details.timelineStage || null,
@@ -252,6 +259,10 @@ function ProductDetailPage() {
         <div style={{ marginTop: 14 }}>
           <label style={lbl}>Icon / Image URL</label>
           <UploadInput value={details.image} onChange={(image) => ud({ image })} accept="image/*" />
+          <PortalImageOverrides
+            value={details.imageByPortal}
+            onChange={(imageByPortal) => ud({ imageByPortal })}
+          />
         </div>
       </div>
 
@@ -284,6 +295,10 @@ function ProductDetailPage() {
         <div style={{ marginTop: 14 }}>
           <label style={lbl}>Thumbnail image URL</label>
           <UploadInput value={details.preview.thumbnail} onChange={(thumbnail) => udPreview({ thumbnail })} accept="image/*" />
+          <PortalImageOverrides
+            value={details.preview.thumbnailByPortal}
+            onChange={(thumbnailByPortal) => udPreview({ thumbnailByPortal })}
+          />
         </div>
         <div style={{ marginTop: 16, textAlign: 'right' }}>
           <button style={saveBtn} onClick={saveDetails}>Save Details</button>

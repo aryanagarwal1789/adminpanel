@@ -111,6 +111,17 @@ describe("buildPublishPayload new fields", () => {
   });
 });
 
+describe("buildPublishPayload portal images", () => {
+  it("keeps course.imageByPortal and lesson.thumbnailByPortal", () => {
+    const b = base();
+    b.courses[0].imageByPortal = { cokeworld: "c" };
+    b.courses[0].modules[0].lessons[0].thumbnailByPortal = { platform: "p" };
+    const p = buildPublishPayload({ draft: b, draftBase: 2 });
+    expect(p.courses[0].imageByPortal).toEqual({ cokeworld: "c" });
+    expect(p.courses[0].modules[0].lessons[0].thumbnailByPortal).toEqual({ platform: "p" });
+  });
+});
+
 describe("ids", () => {
   it("module and course ids are unique across every course and module", () => {
     const b = learning([course("a", [mod("intro", [])]), course("b", [mod("intro-2", [])])]);

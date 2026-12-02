@@ -2,6 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { UploadInput } from "./upload-input";
 import { LastUpdatedBy } from "@/lib/lastUpdated";
+import { PortalImageOverrides } from "@/components/PortalImageOverrides";
 import { BACKEND_OUTDATED_MESSAGE, useLearning } from "@/lib/learning/LearningProvider";
 import { addModule, reorderModules, updateCourse } from "@/lib/learning/draft";
 import { CATEGORIES } from "@/lib/learning/categories";
@@ -199,6 +200,10 @@ function CourseDetailPage() {
               value={course.image}
               onChange={(image) => ud({ image })}
               accept="image/*"
+            />
+            <PortalImageOverrides
+              value={course.imageByPortal}
+              onChange={(imageByPortal) => ud({ imageByPortal })}
             />
           </div>
         </div>
