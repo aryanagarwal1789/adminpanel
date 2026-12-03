@@ -88,7 +88,7 @@ describe("summarize", () => {
       {
         kind: "added",
         entity: "lesson",
-        label: 'Added lesson "Nine" in "Module m2"',
+        label: 'Added lesson "Nine" in "Course a" › "Module m2"',
         locator: { courseId: "a", moduleId: "m2", lessonId: "l9" },
       },
     ]);
@@ -96,7 +96,7 @@ describe("summarize", () => {
       {
         kind: "removed",
         entity: "lesson",
-        label: 'Removed lesson "Lesson l1" from "Module m1"',
+        label: 'Removed lesson "Lesson l1" from "Course a" › "Module m1"',
         locator: { courseId: "a", moduleId: "m1", lessonId: "l1" },
       },
     ]);
@@ -109,7 +109,7 @@ describe("summarize", () => {
       {
         kind: "edited",
         entity: "lesson",
-        label: 'Edited lesson "Lesson l1" in "Module m1" (videoUrl, builtForCoke)',
+        label: 'Edited lesson "Lesson l1" in "Course a" › "Module m1" (videoUrl, builtForCoke)',
         locator: { courseId: "a", moduleId: "m1", lessonId: "l1" },
       },
     ]);
@@ -156,7 +156,7 @@ describe("summarize", () => {
       {
         kind: "reordered",
         entity: "lesson",
-        label: 'Reordered lessons in "Module m1"',
+        label: 'Reordered lessons in "Course a" › "Module m1"',
         locator: { courseId: "a", moduleId: "m1" },
       },
     ]);

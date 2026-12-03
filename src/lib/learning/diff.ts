@@ -136,6 +136,8 @@ function diffModule(
   out: ChangeItem[],
 ) {
   const mid = m.moduleId;
+  // Lesson labels name the course too: module titles repeat across courses.
+  const where = `${name(c.title, cid)} › ${name(m.title, mid)}`;
   const mf = changedFields(b, m, MODULE_SKIP);
   if (mf.length)
     out.push({
@@ -152,7 +154,7 @@ function diffModule(
       out.push({
         kind: "added",
         entity: "lesson",
-        label: `Added lesson ${name(l.title, l.id)} in ${name(m.title, mid)}`,
+        label: `Added lesson ${name(l.title, l.id)} in ${where}`,
         locator: { courseId: cid, moduleId: mid, lessonId: l.id },
       });
   for (const l of b.lessons)
@@ -160,7 +162,7 @@ function diffModule(
       out.push({
         kind: "removed",
         entity: "lesson",
-        label: `Removed lesson ${name(l.title, l.id)} from ${name(m.title, mid)}`,
+        label: `Removed lesson ${name(l.title, l.id)} from ${where}`,
         locator: { courseId: cid, moduleId: mid, lessonId: l.id },
       });
   if (
@@ -172,7 +174,7 @@ function diffModule(
     out.push({
       kind: "reordered",
       entity: "lesson",
-      label: `Reordered lessons in ${name(m.title, mid)}`,
+      label: `Reordered lessons in ${where}`,
       locator: { courseId: cid, moduleId: mid },
     });
 
@@ -184,7 +186,7 @@ function diffModule(
       out.push({
         kind: "edited",
         entity: "lesson",
-        label: `Edited lesson ${name(l.title, l.id)} in ${name(m.title, mid)} (${lf.join(", ")})`,
+        label: `Edited lesson ${name(l.title, l.id)} in ${where} (${lf.join(", ")})`,
         locator: { courseId: cid, moduleId: mid, lessonId: l.id },
       });
   }
