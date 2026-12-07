@@ -3,15 +3,15 @@ import { newLessonId, toId, uniqueId } from "./ids";
 import { allIds } from "./store";
 import type { Learning, LearningCourse, LearningLesson, LearningModule } from "./types";
 
-// Excel bulk upload of features (= lessons) into course › module (ANSTP-646).
+// Excel bulk upload of lessons into course › module (ANSTP-646; the ticket calls them features).
 // Rules agreed for the ticket: any invalid row rejects the whole file; a
-// feature that already exists is skipped and reported, never overwritten; the
+// lesson that already exists is skipped and reported, never overwritten; the
 // product (course) must exist, a missing module is created.
 
 export const TEMPLATE_COLUMNS = [
   "Product",
   "Module",
-  "Feature Title",
+  "Lesson Title",
   "Description",
   "Duration",
   "Video URL",
@@ -21,7 +21,7 @@ export const TEMPLATE_COLUMNS = [
 ] as const;
 
 type Column = (typeof TEMPLATE_COLUMNS)[number];
-const REQUIRED: Column[] = ["Product", "Module", "Feature Title"];
+const REQUIRED: Column[] = ["Product", "Module", "Lesson Title"];
 
 /** One sheet row keyed by header, as XLSX.utils.sheet_to_json returns it. */
 export type ImportRow = Record<string, unknown>;
@@ -33,7 +33,7 @@ export interface RowMessage {
 }
 
 export interface ImportPlan {
-  /** Draft with the features added; null when the file is rejected. */
+  /** Draft with the lessons added; null when the file is rejected. */
   draft: Learning | null;
   errors: RowMessage[];
   skipped: RowMessage[];
@@ -45,7 +45,7 @@ export interface ImportPlan {
 const TEMPLATE_EXAMPLE: Record<Column, string> = {
   Product: "SFA",
   Module: "Plan Your Day",
-  "Feature Title": "Route Optimisation",
+  "Lesson Title": "Route Optimisation",
   Description: "Plans the shortest beat for the day.",
   Duration: "1:30",
   "Video URL": "https://www.youtube.com/watch?v=xxxxxxxxxxx",
@@ -55,16 +55,16 @@ const TEMPLATE_EXAMPLE: Record<Column, string> = {
 };
 
 /**
- * Template workbook. Features (read by the import) holds only the headers; the
+ * Template workbook. Lessons (read by the import) holds only the headers; the
  * example sits on its own sheet so it is never imported by accident; Products &
  * Modules lists what exists today.
  */
 export function buildTemplate(draft: Learning): XLSX.WorkBook {
   const wb = XLSX.utils.book_new();
   const cols = TEMPLATE_COLUMNS.map((c) => ({ wch: c === "Description" ? 50 : 22 }));
-  const features = XLSX.utils.aoa_to_sheet([[...TEMPLATE_COLUMNS]]);
-  features["!cols"] = cols;
-  XLSX.utils.book_append_sheet(wb, features, "Features");
+  const lessonsSheet = XLSX.utils.aoa_to_sheet([[...TEMPLATE_COLUMNS]]);
+  lessonsSheet["!cols"] = cols;
+  XLSX.utils.book_append_sheet(wb, lessonsSheet, "Lessons");
   const example = XLSX.utils.json_to_sheet([TEMPLATE_EXAMPLE], { header: [...TEMPLATE_COLUMNS] });
   example["!cols"] = cols;
   XLSX.utils.book_append_sheet(wb, example, "Example");
@@ -74,7 +74,7 @@ export function buildTemplate(draft: Learning): XLSX.WorkBook {
       "Product ID": c.courseId,
       Module: m?.title ?? "",
       "Module ID": m?.moduleId ?? "",
-      Features: m?.lessons.length ?? 0,
+      Lessons: m?.lessons.length ?? 0,
     })),
   );
   XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(products), "Products & Modules");
@@ -144,7 +144,7 @@ export function planImport(draft: Learning, rows: ImportRow[]): ImportPlan {
 
     const product = v.Product ?? "";
     const moduleName = v.Module ?? "";
-    const title = v["Feature Title"] ?? "";
+    const title = v["Lesson Title"] ?? "";
     let course: LearningCourse | undefined;
     if (!product) err("Product is required.");
     else {
@@ -156,7 +156,7 @@ export function planImport(draft: Learning, rows: ImportRow[]): ImportPlan {
       else course = hits[0];
     }
     if (!moduleName) err("Module is required.");
-    if (!title) err("Feature Title is required.");
+    if (!title) err("Lesson Title is required.");
     for (const c of ["Video URL", "Thumbnail URL"] as const)
       if (v[c] && !/^https?:\/\//i.test(v[c]!)) err(`${c} must start with http:// or https://.`);
     for (const c of ["Built for Coke", "Hide Info"] as const)
@@ -189,7 +189,7 @@ export function planImport(draft: Learning, rows: ImportRow[]): ImportPlan {
     }
     seen.set(dupKey, n);
     if (m.lessons.some((l) => key(l.title) === key(title))) {
-      skipped.push({ row: n, message: `Feature ${q(title)} already exists in ${where}.` });
+      skipped.push({ row: n, message: `Lesson ${q(title)} already exists in ${where}.` });
       return;
     }
 
@@ -209,7 +209,7 @@ export function planImport(draft: Learning, rows: ImportRow[]): ImportPlan {
     additions.set(course.courseId, perCourse);
   });
 
-  if (!any) errors.push({ row: 0, message: "The file has no feature rows." });
+  if (!any) errors.push({ row: 0, message: "The file has no lesson rows." });
   if (errors.length) return reject();
 
   let added = 0;

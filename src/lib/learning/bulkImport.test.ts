@@ -18,12 +18,12 @@ const base = () =>
 const row = (over: Partial<Record<(typeof TEMPLATE_COLUMNS)[number], string>> = {}): ImportRow => ({
   Product: "SFA",
   Module: "Plan Your Day",
-  "Feature Title": "Route Optimisation",
+  "Lesson Title": "Route Optimisation",
   ...over,
 });
 
 describe("planImport", () => {
-  it("adds features to an existing module, matched by product title and module title", () => {
+  it("adds lessons to an existing module, matched by product title and module title", () => {
     const r = planImport(base(), [
       row({
         Description: "Shortest route",
@@ -57,11 +57,11 @@ describe("planImport", () => {
     expect(r.draft!.courses[0].modules[0].lessons).toHaveLength(2);
   });
 
-  it("creates a missing module once, under the named product, for features across products", () => {
+  it("creates a missing module once, under the named product, for lessons across products", () => {
     const r = planImport(base(), [
-      row({ Product: "DMS", Module: "Claims", "Feature Title": "Raise claim" }),
-      row({ Product: "DMS", Module: "claims", "Feature Title": "Approve claim" }),
-      row({ "Feature Title": "Van Sales" }),
+      row({ Product: "DMS", Module: "Claims", "Lesson Title": "Raise claim" }),
+      row({ Product: "DMS", Module: "claims", "Lesson Title": "Approve claim" }),
+      row({ "Lesson Title": "Van Sales" }),
     ]);
     expect(r.errors).toEqual([]);
     expect(r.added).toBe(3);
@@ -83,15 +83,15 @@ describe("planImport", () => {
     expect(r.draft!.courses[1].modules[0].moduleId).toBe("claims-2");
   });
 
-  it("skips and reports features that already exist, without touching them", () => {
+  it("skips and reports lessons that already exist, without touching them", () => {
     const d = base();
     const r = planImport(d, [
-      row({ "Feature Title": " beat plan ", Description: "would overwrite" }),
+      row({ "Lesson Title": " beat plan ", Description: "would overwrite" }),
       row(),
     ]);
     expect(r.errors).toEqual([]);
     expect(r.skipped).toEqual([
-      { row: 2, message: 'Feature "beat plan" already exists in "SFA" › "Plan Your Day".' },
+      { row: 2, message: 'Lesson "beat plan" already exists in "SFA" › "Plan Your Day".' },
     ]);
     expect(r.added).toBe(1);
     expect(r.draft!.courses[0].modules[0].lessons[0]).toEqual(d.courses[0].modules[0].lessons[0]);
@@ -102,7 +102,7 @@ describe("planImport", () => {
       row(),
       row({ Product: "" }),
       row({ Product: "Nope" }),
-      row({ Module: "", "Feature Title": "" }),
+      row({ Module: "", "Lesson Title": "" }),
       row({ "Video URL": "youtube.com/x", "Built for Coke": "maybe" }),
       row({ Duration: "90 sec" }),
       row(),
@@ -116,7 +116,7 @@ describe("planImport", () => {
         message: 'Product "Nope" not found. Use a course title or ID from the Learning Portal.',
       },
       { row: 5, message: "Module is required." },
-      { row: 5, message: "Feature Title is required." },
+      { row: 5, message: "Lesson Title is required." },
       { row: 6, message: "Video URL must start with http:// or https://." },
       { row: 6, message: 'Built for Coke must be Y or N (got "maybe").' },
       { row: 7, message: 'Duration must look like 1:30 or 1:02:30 (got "90 sec").' },
@@ -134,26 +134,26 @@ describe("planImport", () => {
   });
 
   it("ignores blank rows and reports an empty file", () => {
-    expect(planImport(base(), [{ Product: " ", Module: "", "Feature Title": "" }]).errors).toEqual([
-      { row: 0, message: "The file has no feature rows." },
+    expect(planImport(base(), [{ Product: " ", Module: "", "Lesson Title": "" }]).errors).toEqual([
+      { row: 0, message: "The file has no lesson rows." },
     ]);
   });
 
   it("reports missing template columns instead of row errors", () => {
-    const r = planImport(base(), [{ Product: "SFA", Feature: "x" }]);
+    const r = planImport(base(), [{ Product: "SFA", Lesson: "x" }]);
     expect(r.errors).toEqual([
-      { row: 1, message: "Missing column(s): Module, Feature Title. Download the template." },
+      { row: 1, message: "Missing column(s): Module, Lesson Title. Download the template." },
     ]);
   });
 
-  it("imports thousands of features across products in one go", () => {
+  it("imports thousands of lessons across products in one go", () => {
     const rows: ImportRow[] = [];
     for (let i = 0; i < 5000; i++)
       rows.push(
         row({
           Product: i % 2 ? "SFA" : "DMS",
           Module: `Module ${i % 50}`,
-          "Feature Title": `Feature ${i}`,
+          "Lesson Title": `Lesson ${i}`,
           Description: "Lorem ipsum dolor sit amet, consectetur adipiscing elit.",
           "Video URL": `https://youtu.be/${i}`,
         }),
@@ -175,12 +175,12 @@ describe("buildTemplate", () => {
   const sheet = (wb: XLSX.WorkBook, name: string) =>
     XLSX.utils.sheet_to_json<ImportRow>(wb.Sheets[name], { defval: "", raw: false });
 
-  // The importer reads the Features sheet: an example row there would be
-  // imported as a real feature when the admin types below it.
-  it("leaves the Features sheet empty under the headers and keeps the example apart", () => {
+  // The importer reads the Lessons sheet: an example row there would be
+  // imported as a real lesson when the admin types below it.
+  it("leaves the Lessons sheet empty under the headers and keeps the example apart", () => {
     const wb = buildTemplate(base());
-    expect(wb.SheetNames).toEqual(["Features", "Example", "Products & Modules"]);
-    expect(XLSX.utils.sheet_to_json(wb.Sheets.Features, { header: 1 })).toEqual([
+    expect(wb.SheetNames).toEqual(["Lessons", "Example", "Products & Modules"]);
+    expect(XLSX.utils.sheet_to_json(wb.Sheets.Lessons, { header: 1 })).toEqual([
       [...TEMPLATE_COLUMNS],
     ]);
     expect(sheet(wb, "Example")).toHaveLength(1);
@@ -194,9 +194,9 @@ describe("buildTemplate", () => {
         "Product ID": "ai-native-sfa",
         Module: "Plan Your Day",
         "Module ID": "plan-your-day",
-        Features: "1",
+        Lessons: "1",
       },
-      { Product: "DMS", "Product ID": "ai-native-dms", Module: "", "Module ID": "", Features: "0" },
+      { Product: "DMS", "Product ID": "ai-native-dms", Module: "", "Module ID": "", Lessons: "0" },
     ]);
   });
 });

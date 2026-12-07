@@ -46,7 +46,7 @@ export function BulkImport() {
     let rows: ImportRow[];
     try {
       const wb = XLSX.read(await file.arrayBuffer(), { type: "array" });
-      const ws = wb.Sheets["Features"] ?? wb.Sheets[wb.SheetNames[0]];
+      const ws = wb.Sheets["Lessons"] ?? wb.Sheets[wb.SheetNames[0]];
       rows = XLSX.utils.sheet_to_json<ImportRow>(ws, { defval: "", raw: false });
     } catch {
       setResult({
@@ -77,7 +77,7 @@ export function BulkImport() {
         style={{ ...secBtn, whiteSpace: "nowrap" }}
         disabled={!L.draft}
         onClick={() =>
-          L.draft && XLSX.writeFile(buildTemplate(L.draft), "learning-features-template.xlsx")
+          L.draft && XLSX.writeFile(buildTemplate(L.draft), "learning-lessons-template.xlsx")
         }
       >
         Download template
@@ -87,7 +87,7 @@ export function BulkImport() {
         disabled={!L.draft}
         onClick={() => fileRef.current?.click()}
       >
-        Import features (Excel)
+        Import lessons (Excel)
       </button>
       <input
         ref={fileRef}
@@ -131,12 +131,12 @@ export function BulkImport() {
             onClick={(e) => e.stopPropagation()}
           >
             <h3 style={{ margin: 0, fontSize: 18, fontWeight: 700, color: "#f1f5f9" }}>
-              Import features — {result.file}
+              Import lessons — {result.file}
             </h3>
 
             {plan.draft ? (
               <div style={{ color: "#cbd5e1", fontSize: 13, lineHeight: 1.6 }}>
-                <strong style={{ color: "#4ade80" }}>{plan.added}</strong> feature
+                <strong style={{ color: "#4ade80" }}>{plan.added}</strong> lesson
                 {plan.added === 1 ? "" : "s"} will be added to the draft
                 {plan.createdModules.length > 0 && (
                   <>
@@ -160,7 +160,7 @@ export function BulkImport() {
               <>
                 <div style={{ color: "#fbbf24", fontSize: 13 }}>
                   {plan.skipped.length} row{plan.skipped.length === 1 ? "" : "s"} skipped: the
-                  feature already exists and was left unchanged.
+                  lesson already exists and was left unchanged.
                 </div>
                 <MessageList items={plan.skipped} color="#fbbf24" />
               </>
@@ -172,7 +172,7 @@ export function BulkImport() {
               </button>
               {plan.draft && plan.added > 0 && (
                 <button style={saveBtn} onClick={apply}>
-                  Add {plan.added} feature{plan.added === 1 ? "" : "s"} to draft
+                  Add {plan.added} lesson{plan.added === 1 ? "" : "s"} to draft
                 </button>
               )}
             </div>
