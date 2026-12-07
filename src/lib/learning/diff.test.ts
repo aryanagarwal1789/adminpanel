@@ -114,6 +114,20 @@ describe("summarize", () => {
       },
     ]);
   });
+  // A bulk Excel import adds hundreds of lessons; list them as one line per module.
+  it("groups more than 5 lessons added to one module into a single line", () => {
+    const b = base();
+    let d = b;
+    for (let i = 0; i < 6; i++) d = addLesson(d, "a", "m2", lesson(`n${i}`));
+    expect(summarize(b, d)).toEqual([
+      {
+        kind: "added",
+        entity: "lesson",
+        label: 'Added 6 lessons in "Course a" › "Module m2"',
+        locator: { courseId: "a", moduleId: "m2", lessonId: "n0" },
+      },
+    ]);
+  });
   it("counts workflowImage and hideInfo lesson edits", () => {
     const r = summarize(
       base(),

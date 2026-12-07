@@ -149,8 +149,17 @@ function diffModule(
 
   const bl = byId(b.lessons, (l) => l.id);
   const dl = byId(m.lessons, (l) => l.id);
-  for (const l of m.lessons)
-    if (!bl.has(l.id))
+  const addedLessons = m.lessons.filter((l) => !bl.has(l.id));
+  // A bulk Excel import adds hundreds: one line per module instead of one per lesson.
+  if (addedLessons.length > 5)
+    out.push({
+      kind: "added",
+      entity: "lesson",
+      label: `Added ${addedLessons.length} lessons in ${where}`,
+      locator: { courseId: cid, moduleId: mid, lessonId: addedLessons[0].id },
+    });
+  else
+    for (const l of addedLessons)
       out.push({
         kind: "added",
         entity: "lesson",

@@ -14,6 +14,7 @@ import { toId } from "@/lib/learning/ids";
 import { CATEGORIES } from "@/lib/learning/categories";
 import { blankCourse, courseIdProblem, newCourseId } from "@/lib/learning/store";
 import { PublishBar } from "@/components/learning/PublishBar";
+import { BulkImport } from "@/components/learning/BulkImport";
 import { useDragReorder } from "@/components/learning/useDragReorder";
 import {
   dangerBtn,
@@ -143,16 +144,19 @@ function CoursesPage() {
             Publish. Drag to reorder; click Edit to manage modules and lessons.
           </p>
         </div>
-        <button
-          style={saveBtn}
-          disabled={!L.draft}
-          onClick={() => {
-            setNewCourse({ ...BLANK_NEW });
-            setShowAddModal(true);
-          }}
-        >
-          + Add Course
-        </button>
+        <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+          <BulkImport />
+          <button
+            style={saveBtn}
+            disabled={!L.draft}
+            onClick={() => {
+              setNewCourse({ ...BLANK_NEW });
+              setShowAddModal(true);
+            }}
+          >
+            + Add Course
+          </button>
+        </div>
       </div>
 
       {/* Portal copy */}
