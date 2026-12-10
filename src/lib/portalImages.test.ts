@@ -2,8 +2,13 @@ import { describe, expect, it } from "vitest";
 import { OVERRIDE_PORTALS, setPortalImage } from "./portalImages";
 
 describe("OVERRIDE_PORTALS", () => {
-  it("is cokeworld then platform", () => {
-    expect(OVERRIDE_PORTALS.map((p) => p.value)).toEqual(["cokeworld", "platform"]);
+  it("is cokeworld, britanniaworld then platform", () => {
+    expect(OVERRIDE_PORTALS.map((p) => p.value)).toEqual([
+      "cokeworld",
+      "britanniaworld",
+      "platform",
+    ]);
+    expect(OVERRIDE_PORTALS[1].label).toBe("Britannia");
   });
 });
 
@@ -15,6 +20,12 @@ describe("setPortalImage", () => {
     expect(setPortalImage({ cokeworld: "a" }, "platform", "b")).toEqual({
       cokeworld: "a",
       platform: "b",
+    });
+  });
+  it("sets a britanniaworld image next to the others", () => {
+    expect(setPortalImage({ cokeworld: "a" }, "britanniaworld", "b")).toEqual({
+      cokeworld: "a",
+      britanniaworld: "b",
     });
   });
   it("drops an empty key and returns undefined when none left", () => {

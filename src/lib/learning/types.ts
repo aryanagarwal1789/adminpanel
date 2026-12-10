@@ -1,5 +1,9 @@
 import type { PortalImages } from "../portalImages";
 
+/** Portal a lesson is built for; only that portal's users see it. */
+export type BuiltFor = "cokeworld" | "britanniaworld";
+export const BUILT_FOR_PORTALS: readonly BuiltFor[] = ["cokeworld", "britanniaworld"];
+
 export interface LearningLesson {
   id: string;
   title: string;
@@ -14,7 +18,8 @@ export interface LearningLesson {
   order: number;
   screenshots?: string[];
   workflow?: { role: string; text: string }[];
-  builtForCoke?: boolean;
+  /** Portal this lesson is built for; absent = every portal. */
+  builtFor?: BuiltFor;
   /** Optional workflow diagram URL; replaces the steps in the feature dialog. */
   workflowImage?: string;
   /** Hide this lesson's info (ⓘ) button. */

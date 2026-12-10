@@ -13,10 +13,18 @@ import {
 import { newLessonId } from "@/lib/learning/ids";
 import { createMuxUpload, formatDuration, pollMuxUpload, putToMux } from "@/lib/learning/muxUpload";
 import { fetchYouTubeDuration, youTubeIdFrom } from "@/lib/learning/youtube";
-import type { LearningLesson, LearningModule } from "@/lib/learning/types";
+import {
+  BUILT_FOR_PORTALS,
+  type BuiltFor,
+  type LearningLesson,
+  type LearningModule,
+} from "@/lib/learning/types";
+import { PORTALS } from "@/lib/portalBranding";
 import { useDragReorder } from "./useDragReorder";
 import { lessonDomId, lessonKey, moduleDomId, moduleKey } from "./keys";
 import { dangerBtn, inp, lbl, secBtn, textareaStyle } from "./styles";
+
+const portalLabel = (p: BuiltFor) => PORTALS.find((x) => x.value === p)?.label ?? p;
 
 const Grip = () => (
   <svg width="10" height="16" viewBox="0 0 10 16" fill="none">
@@ -349,14 +357,21 @@ function LessonFields({
         />
       </div>
       <div style={{ marginTop: 10 }}>
-        <label style={{ ...lbl, display: "flex", alignItems: "center", gap: 8, cursor: "pointer" }}>
-          <input
-            type="checkbox"
-            checked={!!l.builtForCoke}
-            onChange={(e) => patch({ builtForCoke: e.target.checked })}
-          />
-          Built for Coke (shown only on the Coke platform portal)
-        </label>
+        <label style={lbl}>Built for (only that portal's users see this lesson)</label>
+        <select
+          style={inp}
+          value={l.builtFor ?? ""}
+          onChange={(e) =>
+            patch({ builtFor: (e.target.value || undefined) as BuiltFor | undefined })
+          }
+        >
+          <option value="">All portals</option>
+          {BUILT_FOR_PORTALS.map((p) => (
+            <option key={p} value={p}>
+              {portalLabel(p)}
+            </option>
+          ))}
+        </select>
       </div>
       <div style={{ marginTop: 10 }}>
         <label style={{ ...lbl, display: "flex", alignItems: "center", gap: 8, cursor: "pointer" }}>
@@ -549,7 +564,11 @@ export function ModuleRow({
                   <span style={{ flex: 1, color: "#f1f5f9", fontSize: 13 }}>
                     {l.title || <span style={{ color: "#475569" }}>Untitled lesson</span>}
                   </span>
-                  {l.builtForCoke && <span style={{ color: "#f87171", fontSize: 11 }}>Coke</span>}
+                  {l.builtFor && (
+                    <span style={{ color: "#f87171", fontSize: 11 }}>
+                      {portalLabel(l.builtFor)}
+                    </span>
+                  )}
                   {l.duration && (
                     <span style={{ color: "#64748b", fontSize: 12 }}>{l.duration}</span>
                   )}

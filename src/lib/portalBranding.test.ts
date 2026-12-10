@@ -2,6 +2,9 @@ import { describe, expect, it } from "vitest";
 import {
   buildBrandingPayload,
   canSaveBranding,
+  DEFAULT_PORTAL_COLOURS,
+  hasOwnColours,
+  PORTALS,
   TEAL_ACCENT,
   TEAL_ACCENT_DARK,
   type BannerForm,
@@ -20,6 +23,15 @@ describe("buildBrandingPayload", () => {
     );
     expect(p.accent).toBe("#111111");
     expect(p.accentDark).toBe("#222222");
+  });
+  it("britannia uses the form colours", () => {
+    const p = buildBrandingPayload(
+      "britanniaworld",
+      colours,
+      { accent: "#abc", accentDark: "#def" },
+      banner,
+    );
+    expect([p.accent, p.accentDark]).toEqual(["#111111", "#222222"]);
   });
   it("platform keeps stored colours", () => {
     const p = buildBrandingPayload(
@@ -60,6 +72,33 @@ describe("buildBrandingPayload", () => {
       highlights: ["a", "b"],
       tagline: "t",
     });
+  });
+});
+
+describe("portals", () => {
+  it("lists Britannia after Coke, both with their own colours", () => {
+    expect(PORTALS.map((p) => p.value)).toEqual([
+      "cokeworld",
+      "britanniaworld",
+      "platform",
+      "experience",
+    ]);
+    expect(PORTALS.find((p) => p.value === "britanniaworld")).toEqual({
+      value: "britanniaworld",
+      label: "Britannia",
+      subtitle: "Colours and marketplace banner for the Britannia platform portal",
+    });
+    expect(PORTALS.filter((p) => hasOwnColours(p.value)).map((p) => p.value)).toEqual([
+      "cokeworld",
+      "britanniaworld",
+    ]);
+  });
+  it("defaults Britannia to its placeholder colours", () => {
+    expect(DEFAULT_PORTAL_COLOURS.britanniaworld).toEqual({
+      accent: "#E31E24",
+      accentDark: "#B5121B",
+    });
+    expect(DEFAULT_PORTAL_COLOURS.cokeworld).toEqual({ accent: "#F40009", accentDark: "#D4000A" });
   });
 });
 

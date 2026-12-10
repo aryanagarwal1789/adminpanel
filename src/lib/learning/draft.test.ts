@@ -14,8 +14,10 @@ import {
   updateCourse,
   updateLesson,
   updateModule,
+  withBuiltFor,
 } from "./draft";
 import { course, learning, lesson, mod } from "./fixtures";
+import type { LearningLesson } from "./types";
 
 const base = () =>
   learning([
@@ -120,8 +122,8 @@ describe("lesson ops", () => {
     ]);
   });
   it("updateLesson patches", () => {
-    const n = updateLesson(base(), "a", "m1", "l2", { title: "X", builtForCoke: true });
-    expect(n.courses[0].modules[0].lessons[1]).toMatchObject({ title: "X", builtForCoke: true });
+    const n = updateLesson(base(), "a", "m1", "l2", { title: "X", builtFor: "cokeworld" });
+    expect(n.courses[0].modules[0].lessons[1]).toMatchObject({ title: "X", builtFor: "cokeworld" });
   });
   it("updateLesson carries workflowImage and hideInfo", () => {
     const n = updateLesson(base(), "a", "m1", "l2", { workflowImage: "https://i/w.png", hideInfo: true });
@@ -137,6 +139,23 @@ describe("lesson ops", () => {
     const d = fromServer(b);
     expect(d.hideFeatureInfo).toBe(true);
     expect(d.courses[0].modules[0].lessons[0].workflowImage).toBe("u");
+  });
+  it("fromServer sets builtFor, falling back to cokeworld for legacy builtForCoke", () => {
+    const b = base();
+    const ls = b.courses[0].modules[0].lessons as (LearningLesson & { builtForCoke?: boolean })[];
+    Object.assign(ls[0], { builtFor: "britanniaworld", builtForCoke: false });
+    Object.assign(ls[1], { builtForCoke: true });
+    const [l1, l2] = fromServer(b).courses[0].modules[0].lessons;
+    expect(l1).toMatchObject({ builtFor: "britanniaworld" });
+    expect(l2).toMatchObject({ builtFor: "cokeworld" });
+    expect("builtForCoke" in l1 || "builtForCoke" in l2).toBe(false);
+  });
+  it("withBuiltFor leaves a lesson for all portals without builtFor", () => {
+    const l = withBuiltFor({ ...lesson("x"), builtForCoke: false } as LearningLesson);
+    expect("builtFor" in l || "builtForCoke" in l).toBe(false);
+    expect(withBuiltFor({ ...lesson("y"), builtFor: "nope" } as unknown as LearningLesson)).toEqual(
+      lesson("y"),
+    );
   });
   it("setHideFeatureInfo sets the root flag", () => {
     expect(setHideFeatureInfo(base(), true).hideFeatureInfo).toBe(true);

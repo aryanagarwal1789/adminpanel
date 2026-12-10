@@ -1,7 +1,7 @@
 import * as XLSX from "xlsx";
 import { newLessonId, toId, uniqueId } from "./ids";
 import { allIds } from "./store";
-import type { Learning, LearningCourse, LearningLesson, LearningModule } from "./types";
+import type { BuiltFor, Learning, LearningCourse, LearningLesson, LearningModule } from "./types";
 
 // Excel bulk upload of lessons into course › module (ANSTP-646; the ticket calls them features).
 // Rules agreed for the ticket: any invalid row rejects the whole file; a
@@ -16,11 +16,16 @@ export const TEMPLATE_COLUMNS = [
   "Duration",
   "Video URL",
   "Thumbnail URL",
-  "Built for Coke",
+  "Built for",
   "Hide Info",
 ] as const;
 
-type Column = (typeof TEMPLATE_COLUMNS)[number];
+// Files made from the old template carry a Y/N "Built for Coke" column; still read it.
+const LEGACY_BUILT_FOR_COKE = "Built for Coke";
+const READ_COLUMNS = [...TEMPLATE_COLUMNS, LEGACY_BUILT_FOR_COKE] as const;
+
+type TemplateColumn = (typeof TEMPLATE_COLUMNS)[number];
+type Column = (typeof READ_COLUMNS)[number];
 const REQUIRED: Column[] = ["Product", "Module", "Lesson Title"];
 
 /** One sheet row keyed by header, as XLSX.utils.sheet_to_json returns it. */
@@ -42,7 +47,7 @@ export interface ImportPlan {
   createdModules: string[];
 }
 
-const TEMPLATE_EXAMPLE: Record<Column, string> = {
+const TEMPLATE_EXAMPLE: Record<TemplateColumn, string> = {
   Product: "SFA",
   Module: "Plan Your Day",
   "Lesson Title": "Route Optimisation",
@@ -50,7 +55,7 @@ const TEMPLATE_EXAMPLE: Record<Column, string> = {
   Duration: "1:30",
   "Video URL": "https://www.youtube.com/watch?v=xxxxxxxxxxx",
   "Thumbnail URL": "",
-  "Built for Coke": "N",
+  "Built for": "All portals",
   "Hide Info": "N",
 };
 
@@ -87,6 +92,16 @@ const q = (s: string) => `"${s}"`;
 const DURATION = /^\d+:\d{2}(:\d{2})?$/;
 const YES = new Set(["y", "yes", "true", "1"]);
 const NO = new Set(["n", "no", "false", "0"]);
+// "Built for" values, compared without case or spaces; "" = all portals.
+const BUILT_FOR: Record<string, BuiltFor | ""> = {
+  allportals: "",
+  all: "",
+  coke: "cokeworld",
+  cokeworld: "cokeworld",
+  britannia: "britanniaworld",
+  britanniaworld: "britanniaworld",
+};
+const builtForKey = (s: string) => s.replace(/\s+/g, "").toLowerCase();
 
 // sheet_to_json skips empty rows, so the real row comes from its hidden __rowNum__.
 const rowNumber = (r: ImportRow, i: number) => {
@@ -97,7 +112,7 @@ const rowNumber = (r: ImportRow, i: number) => {
 /** Values by template column, whatever the header's case or spacing. */
 function byColumn(r: ImportRow): Partial<Record<Column, string>> {
   const out: Partial<Record<Column, string>> = {};
-  const cols = new Map(TEMPLATE_COLUMNS.map((c) => [key(c), c]));
+  const cols = new Map(READ_COLUMNS.map((c) => [key(c), c]));
   for (const [k, v] of Object.entries(r)) {
     const c = cols.get(key(k));
     if (c) out[c] = clean(v);
@@ -119,6 +134,8 @@ export function planImport(draft: Learning, rows: ImportRow[]): ImportPlan {
     });
     return reject();
   }
+  // The legacy Y/N column counts only when the file has no "Built for" column.
+  const legacyCoke = !headers.has(key("Built for")) && headers.has(key(LEGACY_BUILT_FOR_COKE));
 
   // Product = course, matched by course id or (unique) title.
   const coursesByKey = new Map<string, LearningCourse[]>();
@@ -137,7 +154,7 @@ export function planImport(draft: Learning, rows: ImportRow[]): ImportPlan {
   rows.forEach((raw, i) => {
     const n = rowNumber(raw, i);
     const v = byColumn(raw);
-    if (TEMPLATE_COLUMNS.every((c) => !v[c])) return;
+    if (READ_COLUMNS.every((c) => !v[c])) return;
     any = true;
     const before = errors.length;
     const err = (message: string) => errors.push({ row: n, message });
@@ -159,9 +176,20 @@ export function planImport(draft: Learning, rows: ImportRow[]): ImportPlan {
     if (!title) err("Lesson Title is required.");
     for (const c of ["Video URL", "Thumbnail URL"] as const)
       if (v[c] && !/^https?:\/\//i.test(v[c]!)) err(`${c} must start with http:// or https://.`);
-    for (const c of ["Built for Coke", "Hide Info"] as const)
+    const yesNo: Column[] = legacyCoke ? [LEGACY_BUILT_FOR_COKE, "Hide Info"] : ["Hide Info"];
+    for (const c of yesNo)
       if (v[c] && !YES.has(key(v[c]!)) && !NO.has(key(v[c]!)))
         err(`${c} must be Y or N (got ${q(v[c]!)}).`);
+    let builtFor: BuiltFor | "" = "";
+    if (legacyCoke)
+      builtFor =
+        v[LEGACY_BUILT_FOR_COKE] && YES.has(key(v[LEGACY_BUILT_FOR_COKE]!)) ? "cokeworld" : "";
+    else if (v["Built for"]) {
+      const b = BUILT_FOR[builtForKey(v["Built for"])];
+      if (b === undefined)
+        err(`Built for must be All portals, Coke or Britannia (got ${q(v["Built for"])}).`);
+      else builtFor = b;
+    }
     if (v.Duration && !DURATION.test(v.Duration))
       err(`Duration must look like 1:30 or 1:02:30 (got ${q(v.Duration)}).`);
     if (errors.length > before || !course) return;
@@ -202,7 +230,7 @@ export function planImport(draft: Learning, rows: ImportRow[]): ImportPlan {
       thumbnail: v["Thumbnail URL"] ?? "",
       order: 0,
     };
-    if (v["Built for Coke"]) lesson.builtForCoke = YES.has(key(v["Built for Coke"]));
+    if (builtFor) lesson.builtFor = builtFor;
     if (v["Hide Info"]) lesson.hideInfo = YES.has(key(v["Hide Info"]));
     const perCourse = additions.get(course.courseId) ?? new Map<string, LearningLesson[]>();
     perCourse.set(m.moduleId, [...(perCourse.get(m.moduleId) ?? []), lesson]);

@@ -103,13 +103,13 @@ describe("summarize", () => {
     expect(
       summarize(
         base(),
-        updateLesson(base(), "a", "m1", "l1", { videoUrl: "u", builtForCoke: true }),
+        updateLesson(base(), "a", "m1", "l1", { videoUrl: "u", builtFor: "britanniaworld" }),
       ),
     ).toEqual([
       {
         kind: "edited",
         entity: "lesson",
-        label: 'Edited lesson "Lesson l1" in "Course a" › "Module m1" (videoUrl, builtForCoke)',
+        label: 'Edited lesson "Lesson l1" in "Course a" › "Module m1" (videoUrl, builtFor)',
         locator: { courseId: "a", moduleId: "m1", lessonId: "l1" },
       },
     ]);

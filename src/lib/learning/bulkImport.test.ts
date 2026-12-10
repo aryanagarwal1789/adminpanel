@@ -30,7 +30,7 @@ describe("planImport", () => {
         Duration: "1:30",
         "Video URL": "https://youtu.be/abc",
         "Thumbnail URL": "https://cdn/x.png",
-        "Built for Coke": "Y",
+        "Built for": " Britannia ",
         "Hide Info": "no",
       }),
     ]);
@@ -43,7 +43,7 @@ describe("planImport", () => {
       duration: "1:30",
       videoUrl: "https://youtu.be/abc",
       thumbnail: "https://cdn/x.png",
-      builtForCoke: true,
+      builtFor: "britanniaworld",
       hideInfo: false,
       order: 1,
     });
@@ -103,7 +103,7 @@ describe("planImport", () => {
       row({ Product: "" }),
       row({ Product: "Nope" }),
       row({ Module: "", "Lesson Title": "" }),
-      row({ "Video URL": "youtube.com/x", "Built for Coke": "maybe" }),
+      row({ "Video URL": "youtube.com/x", "Built for": "maybe" }),
       row({ Duration: "90 sec" }),
       row(),
     ]);
@@ -118,10 +118,51 @@ describe("planImport", () => {
       { row: 5, message: "Module is required." },
       { row: 5, message: "Lesson Title is required." },
       { row: 6, message: "Video URL must start with http:// or https://." },
-      { row: 6, message: 'Built for Coke must be Y or N (got "maybe").' },
+      { row: 6, message: 'Built for must be All portals, Coke or Britannia (got "maybe").' },
       { row: 7, message: 'Duration must look like 1:30 or 1:02:30 (got "90 sec").' },
       { row: 8, message: 'Duplicate of row 2: "SFA" › "Plan Your Day" › "Route Optimisation".' },
     ]);
+  });
+
+  it("reads Built for: blank/All portals = every portal, Coke and Britannia by label or key", () => {
+    const values = ["", "All portals", "all", "COKE", "cokeworld", "britannia", "Britannia World"];
+    const r = planImport(
+      base(),
+      values.map((b, i) => row({ "Lesson Title": `L${i}`, "Built for": b })),
+    );
+    expect(r.errors).toEqual([]);
+    const added = r.draft!.courses[0].modules[0].lessons.slice(1);
+    expect(added.map((l) => l.builtFor ?? "")).toEqual([
+      "",
+      "",
+      "",
+      "cokeworld",
+      "cokeworld",
+      "britanniaworld",
+      "britanniaworld",
+    ]);
+    expect(added.slice(0, 3).every((l) => !("builtFor" in l))).toBe(true);
+  });
+
+  it("still accepts the legacy Y/N Built for Coke column when there is no Built for column", () => {
+    const r = planImport(base(), [
+      { ...row({ "Lesson Title": "A" }), "Built for Coke": "Y" },
+      { ...row({ "Lesson Title": "B" }), "Built for Coke": "n" },
+    ]);
+    expect(r.errors).toEqual([]);
+    const [a, b] = r.draft!.courses[0].modules[0].lessons.slice(1);
+    expect(a.builtFor).toBe("cokeworld");
+    expect("builtFor" in b).toBe(false);
+    const bad = planImport(base(), [{ ...row(), "Built for Coke": "maybe" }]);
+    expect(bad.errors).toEqual([
+      { row: 2, message: 'Built for Coke must be Y or N (got "maybe").' },
+    ]);
+  });
+
+  it("ignores the legacy Built for Coke column when Built for is present", () => {
+    const r = planImport(base(), [{ ...row({ "Built for": "Britannia" }), "Built for Coke": "Y" }]);
+    expect(r.errors).toEqual([]);
+    expect(r.draft!.courses[0].modules[0].lessons[1].builtFor).toBe("britanniaworld");
   });
 
   it("rejects a product title that two courses share", () => {
@@ -184,6 +225,9 @@ describe("buildTemplate", () => {
       [...TEMPLATE_COLUMNS],
     ]);
     expect(sheet(wb, "Example")).toHaveLength(1);
+    expect(TEMPLATE_COLUMNS).toContain("Built for");
+    expect(TEMPLATE_COLUMNS).not.toContain("Built for Coke");
+    expect(sheet(wb, "Example")[0]["Built for"]).toBe("All portals");
     expect(planImport(base(), sheet(wb, "Example")).errors).toEqual([]);
   });
 

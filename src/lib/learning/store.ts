@@ -1,6 +1,6 @@
-import { fromServer, type Draft } from "./draft";
+import { fromServer, withBuiltForLessons, type Draft } from "./draft";
 import { toId, uniqueId } from "./ids";
-import type { Learning, LearningCourse } from "./types";
+import type { Learning, LearningCourse, LearningLesson, LearningModule } from "./types";
 
 const STORAGE_KEY = "learning-draft:v2";
 
@@ -39,7 +39,7 @@ export function loadStoredDraft(
       !Array.isArray(parsed.draft.courses)
     )
       return null;
-    return { baseRevision: parsed.baseRevision, draft: parsed.draft };
+    return { baseRevision: parsed.baseRevision, draft: withBuiltForLessons(parsed.draft) };
   } catch {
     return null;
   }
@@ -84,16 +84,29 @@ export const rebaseDraft = (base: Learning, state: DraftState): DraftState => ({
   draftBase: base.revision,
 });
 
+/** A lesson as published: `builtForCoke` mirrors `builtFor` for backends that predate it. */
+export type PublishedLesson = LearningLesson & { builtForCoke: boolean };
+export type PublishedCourse = Omit<LearningCourse, "modules"> & {
+  modules: (Omit<LearningModule, "lessons"> & { lessons: PublishedLesson[] })[];
+};
+
 /** Body of the `learning.publish` OTP action. Heading/subheading are not part of it. */
 export function buildPublishPayload(state: DraftState): {
   baseRevision: number;
   hideFeatureInfo: boolean;
-  courses: LearningCourse[];
+  courses: PublishedCourse[];
 } {
+  const courses = JSON.parse(JSON.stringify(state.draft.courses)) as LearningCourse[];
   return {
     baseRevision: state.draftBase,
     hideFeatureInfo: !!state.draft.hideFeatureInfo,
-    courses: JSON.parse(JSON.stringify(state.draft.courses)) as LearningCourse[],
+    courses: courses.map((c) => ({
+      ...c,
+      modules: c.modules.map((m) => ({
+        ...m,
+        lessons: m.lessons.map((l) => ({ ...l, builtForCoke: l.builtFor === "cokeworld" })),
+      })),
+    })),
   };
 }
 

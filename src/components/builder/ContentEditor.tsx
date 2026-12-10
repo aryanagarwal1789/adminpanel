@@ -2648,20 +2648,26 @@ function renderBlockFields(
     case 'slick-sc-platform-branded': {
       type AgentItem = { icon?: string; label?: string };
       type StatItem = { value?: string; label?: string };
-      const isCoke = ((f.variant as string) ?? 'default') === 'coke';
+      // Coke and Britannia layouts share the partner logo + stats row; they differ only in colours.
+      const variant = (f.variant as string) ?? 'default';
+      const brandName = variant === 'coke' ? 'Coke' : variant === 'britannia' ? 'Britannia' : null;
       return (
         <div className="space-y-4">
           <Select
             label="Layout"
             value={(f.variant as string) ?? 'default'}
             onChange={(v) => set('variant', v)}
-            options={[{ value: 'default', label: 'Default (dark, centred)' }, { value: 'coke', label: 'Coke (red, left-aligned, stats row)' }]}
+            options={[
+              { value: 'default', label: 'Default (dark, centred)' },
+              { value: 'coke', label: 'Coke (red, left-aligned, stats row)' },
+              { value: 'britannia', label: 'Britannia (Britannia colours, left-aligned, stats row)' },
+            ]}
           />
-          {isCoke && (
+          {brandName && (
             <>
-              <ImageField label="Partner logo (Coke layout, above heading)" value={f.brandLogo as string ?? ''} onChange={(v) => set('brandLogo', v)} />
+              <ImageField label={`Partner logo (${brandName} layout, above heading)`} value={f.brandLogo as string ?? ''} onChange={(v) => set('brandLogo', v)} />
               <Repeater<StatItem>
-                label="Stats row (Coke layout)"
+                label={`Stats row (${brandName} layout)`}
                 items={(f.stats as StatItem[]) ?? []}
                 onChange={(v) => set('stats', v)}
                 newItem={() => ({ value: '', label: '' })}
@@ -2675,7 +2681,7 @@ function renderBlockFields(
               />
             </>
           )}
-          <ImageField label="Brand logo (top-left; top-right in Coke layout)" value={f.logoImage as string ?? ''} onChange={(v) => set('logoImage', v)} />
+          <ImageField label="Brand logo (top-left; top-right in Coke/Britannia layout)" value={f.logoImage as string ?? ''} onChange={(v) => set('logoImage', v)} />
           <ImageField label="Background image (optional)" value={f.backgroundImage as string ?? ''} onChange={(v) => set('backgroundImage', v)} />
           <RichFieldGroup label="Heading line 1" f={f} set={set} base="line1" segments={[{ key: 'line1' }]} />
           <RichFieldGroup label="Product word (use / for the thin slash)" f={f} set={set} base="line2" segments={[{ key: 'line2' }]} />

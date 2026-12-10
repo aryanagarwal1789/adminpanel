@@ -2,14 +2,15 @@ import { createFileRoute } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
 import { UploadInput } from './upload-input';
 import { usePublishOtp, PublishOtpModal } from '@/lib/otpPublish';
-import { PORTALS, buildBrandingPayload, canSaveBranding, type Portal, type PortalBranding } from '@/lib/portalBranding';
+import { DEFAULT_PORTAL_COLOURS, PORTALS, buildBrandingPayload, canSaveBranding, hasOwnColours, type Portal, type PortalBranding } from '@/lib/portalBranding';
 
 export const Route = createFileRoute('/admin/branding')({ component: BrandingPage });
 
 const BACKEND = import.meta.env.VITE_BACKEND_URL ?? 'https://salescode-marketplace.salescode.ai';
 
-const DEFAULT_ACCENT = '#F40009';
-const DEFAULT_ACCENT_DARK = '#D4000A';
+// Form colours when the portal has none stored (Coke red unless the portal has its own defaults).
+const defaultColours = (p: Portal) =>
+  DEFAULT_PORTAL_COLOURS[p] ?? DEFAULT_PORTAL_COLOURS.cokeworld!;
 
 type Toast = { type: 'success' | 'error'; message: string } | null;
 
@@ -25,8 +26,8 @@ const secBtn: React.CSSProperties = { background: 'transparent', color: '#94a3b8
 const dangerBtn: React.CSSProperties = { ...secBtn, color: '#ef4444', borderColor: '#ef4444' };
 
 function BrandingPage() {
-  const [accent, setAccent] = useState(DEFAULT_ACCENT);
-  const [accentDark, setAccentDark] = useState(DEFAULT_ACCENT_DARK);
+  const [accent, setAccent] = useState(defaultColours('cokeworld').accent);
+  const [accentDark, setAccentDark] = useState(defaultColours('cokeworld').accentDark);
   const [bannerOn, setBannerOn] = useState(true);
   const [image, setImage] = useState('');
   const [headline, setHeadline] = useState('');
@@ -50,8 +51,9 @@ function BrandingPage() {
     setLoadError(false);
     setLoadedPortal(null);
     setStored(null);
-    setAccent(DEFAULT_ACCENT);
-    setAccentDark(DEFAULT_ACCENT_DARK);
+    const fallback = defaultColours(portal);
+    setAccent(fallback.accent);
+    setAccentDark(fallback.accentDark);
     setBannerOn(true);
     setImage('');
     setHeadline('');
@@ -65,8 +67,8 @@ function BrandingPage() {
         const b = d.branding;
         if (!b) return;
         setStored(b);
-        setAccent(b.accent || DEFAULT_ACCENT);
-        setAccentDark(b.accentDark || DEFAULT_ACCENT_DARK);
+        setAccent(b.accent || fallback.accent);
+        setAccentDark(b.accentDark || fallback.accentDark);
         setBannerOn(b.banner?.enabled !== false);
         setImage(b.banner?.image ?? '');
         setHeadline(b.banner?.headline ?? '');
@@ -95,7 +97,7 @@ function BrandingPage() {
       <label style={lbl}>{label}</label>
       <div style={{ display: 'flex', gap: 8 }}>
         <input type="color" value={value} onChange={(e) => set(e.target.value.toUpperCase())} style={{ width: 44, height: 36, padding: 0, border: '1px solid #334155', borderRadius: 6, background: '#0f172a' }} />
-        <input style={inp} value={value} onChange={(e) => set(e.target.value)} placeholder="#F40009" />
+        <input style={inp} value={value} onChange={(e) => set(e.target.value)} placeholder={defaultColours(portal).accent} />
       </div>
     </div>
   );
@@ -134,7 +136,7 @@ function BrandingPage() {
         </div>
       ) : (
       <>
-      {portal === 'cokeworld' && (
+      {hasOwnColours(portal) && (
       <div style={card}>
         <div style={cardTitle}>Colours</div>
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>

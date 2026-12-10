@@ -1,4 +1,11 @@
-import type { Learning, LearningCourse, LearningLesson, LearningModule } from "./types";
+import {
+  BUILT_FOR_PORTALS,
+  type BuiltFor,
+  type Learning,
+  type LearningCourse,
+  type LearningLesson,
+  type LearningModule,
+} from "./types";
 
 export type Draft = Learning;
 
@@ -40,6 +47,33 @@ const mapModule = (
     modules: c.modules.map((m) => (m.moduleId === moduleId ? fn(m) : m)),
   }));
 
+/**
+ * Lesson with `builtFor` set from the server or a stored draft: a known
+ * `builtFor` wins, else legacy `builtForCoke: true` means cokeworld. The legacy
+ * `builtForCoke` key is dropped so it never shows up as a change.
+ */
+export function withBuiltFor(lesson: LearningLesson): LearningLesson {
+  const { builtForCoke, builtFor, ...rest } = lesson as LearningLesson & {
+    builtForCoke?: unknown;
+    builtFor?: unknown;
+  };
+  const v = BUILT_FOR_PORTALS.includes(builtFor as BuiltFor)
+    ? (builtFor as BuiltFor)
+    : builtForCoke === true
+      ? "cokeworld"
+      : undefined;
+  return v ? { ...rest, builtFor: v } : rest;
+}
+
+/** Applies withBuiltFor to every lesson (a stored draft may predate `builtFor`). */
+export const withBuiltForLessons = (d: Draft): Draft => ({
+  ...d,
+  courses: d.courses.map((c) => ({
+    ...c,
+    modules: (c.modules ?? []).map((m) => ({ ...m, lessons: (m.lessons ?? []).map(withBuiltFor) })),
+  })),
+});
+
 export function fromServer(learning: Learning): Draft {
   const clone = JSON.parse(JSON.stringify(learning)) as Learning;
   return {
@@ -49,7 +83,7 @@ export function fromServer(learning: Learning): Draft {
         ...c,
         modules: (c.modules ?? []).map((m) => ({
           ...m,
-          lessons: renumberLessons(sortByOrder(m.lessons ?? [])),
+          lessons: renumberLessons(sortByOrder(m.lessons ?? [])).map(withBuiltFor),
         })),
       })),
     ),

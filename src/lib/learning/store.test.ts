@@ -13,7 +13,8 @@ import {
   resolveDraft,
   saveStoredDraft,
 } from "./store";
-import { updateCourse } from "./draft";
+import { fromServer, updateCourse } from "./draft";
+import { summarize } from "./diff";
 import { course, learning, lesson, mod } from "./fixtures";
 
 function memoryStorage(initial: Record<string, string> = {}) {
@@ -35,6 +36,31 @@ describe("stored draft", () => {
     expect(loadStoredDraft(s)).toEqual({ baseRevision: 3, draft: state.draft });
     clearStoredDraft(s);
     expect(loadStoredDraft(s)).toBeNull();
+  });
+
+  it("maps legacy builtForCoke lessons of a stored draft without showing a change", () => {
+    const old = learning([
+      course("a", [mod("m1", [{ ...lesson("l1"), builtForCoke: true } as never, lesson("l2")])]),
+    ]);
+    const s = memoryStorage({
+      "learning-draft:v2": JSON.stringify({ baseRevision: 3, draft: old }),
+    });
+    const loaded = loadStoredDraft(s)!;
+    const [l1, l2] = loaded.draft.courses[0].modules[0].lessons;
+    expect(l1).toEqual({ ...lesson("l1"), builtFor: "cokeworld" });
+    expect(l2).toEqual(lesson("l2"));
+    // The server now returns both fields for the same lesson: no diff.
+    const server = fromServer(
+      learning([
+        course("a", [
+          mod("m1", [
+            { ...lesson("l1"), builtFor: "cokeworld", builtForCoke: true } as never,
+            { ...lesson("l2", { order: 1 }), builtForCoke: false } as never,
+          ]),
+        ]),
+      ]),
+    );
+    expect(summarize(server, loaded.draft)).toEqual([]);
   });
 
   it("ignores corrupt storage and survives throwing storage", () => {
@@ -95,8 +121,31 @@ describe("buildPublishPayload", () => {
     expect(Object.keys(payload).sort()).toEqual(["baseRevision", "courses", "hideFeatureInfo"]);
     expect(payload.hideFeatureInfo).toBe(false);
     expect(payload.baseRevision).toBe(2);
-    expect(payload.courses).toEqual(state.draft.courses);
+    expect(payload.courses[0].modules[0].lessons[0]).toEqual({
+      ...state.draft.courses[0].modules[0].lessons[0],
+      builtForCoke: false,
+    });
     expect(payload.courses).not.toBe(state.draft.courses);
+  });
+});
+
+describe("buildPublishPayload builtFor", () => {
+  it("sends builtFor and the legacy builtForCoke mirror; all portals omits builtFor", () => {
+    const b = learning([
+      course("a", [
+        mod("m1", [
+          lesson("l1", { builtFor: "cokeworld" }),
+          lesson("l2", { builtFor: "britanniaworld" }),
+          lesson("l3"),
+        ]),
+      ]),
+    ]);
+    const [l1, l2, l3] = buildPublishPayload({ draft: b, draftBase: 2 }).courses[0].modules[0]
+      .lessons;
+    expect([l1.builtFor, l1.builtForCoke]).toEqual(["cokeworld", true]);
+    expect([l2.builtFor, l2.builtForCoke]).toEqual(["britanniaworld", false]);
+    expect("builtFor" in l3).toBe(false);
+    expect(l3.builtForCoke).toBe(false);
   });
 });
 
