@@ -28,36 +28,73 @@ interface Item {
   error?: string;
 }
 
-const SIZES: { id: string; label: string; resize: Resize }[] = [
-  { id: "original", label: "Original size", resize: { kind: "original" } },
+/** Size presets, shown as chips: `label` on the chip, `hint` under the row when picked. */
+const SIZES: {
+  id: string;
+  group: "Resize" | "Crop";
+  label: string;
+  hint: string;
+  resize: Resize;
+}[] = [
+  {
+    id: "original",
+    group: "Resize",
+    label: "Original",
+    hint: "Keeps the image at its original dimensions.",
+    resize: { kind: "original" },
+  },
   {
     id: "w1920",
-    label: "Max width 1920px — full-width banners",
+    group: "Resize",
+    label: "Max 1920px",
+    hint: "Full-width banners. Shrinks wider images to 1920px wide; never enlarges.",
     resize: { kind: "fit", maxWidth: 1920 },
   },
   {
     id: "w1200",
-    label: "Max width 1200px — content images",
+    group: "Resize",
+    label: "Max 1200px",
+    hint: "Content images. Shrinks wider images to 1200px wide; never enlarges.",
     resize: { kind: "fit", maxWidth: 1200 },
   },
-  { id: "w800", label: "Max width 800px", resize: { kind: "fit", maxWidth: 800 } },
-  { id: "w400", label: "Max width 400px — thumbnails", resize: { kind: "fit", maxWidth: 400 } },
+  {
+    id: "w800",
+    group: "Resize",
+    label: "Max 800px",
+    hint: "Shrinks wider images to 800px wide; never enlarges.",
+    resize: { kind: "fit", maxWidth: 800 },
+  },
+  {
+    id: "w400",
+    group: "Resize",
+    label: "Max 400px",
+    hint: "Thumbnails. Shrinks wider images to 400px wide; never enlarges.",
+    resize: { kind: "fit", maxWidth: 400 },
+  },
   {
     id: "og",
-    label: "Crop 1200×630 — OG / Twitter share image",
+    group: "Crop",
+    label: "1200×630 · OG",
+    hint: "OG / Twitter share image. Crops from the centre to exactly 1200×630.",
     resize: { kind: "crop", width: 1200, height: 630 },
   },
   {
     id: "sq1080",
-    label: "Crop 1080×1080 — square",
+    group: "Crop",
+    label: "1080×1080 · Square",
+    hint: "Crops from the centre to exactly 1080×1080.",
     resize: { kind: "crop", width: 1080, height: 1080 },
   },
   {
     id: "sq512",
-    label: "Crop 512×512 — logo / icon",
+    group: "Crop",
+    label: "512×512 · Logo / icon",
+    hint: "Crops from the centre to exactly 512×512.",
     resize: { kind: "crop", width: 512, height: 512 },
   },
 ];
+
+const SIZE_GROUPS = ["Resize", "Crop"] as const;
 
 const panel: React.CSSProperties = {
   background: "#1e293b",
@@ -94,10 +131,11 @@ function ImageConverter() {
   const [skipped, setSkipped] = useState<string[]>([]);
   const [copied, setCopied] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const selectedSize = SIZES.find((s) => s.id === sizeId) ?? SIZES[0];
   // Results from older settings are dropped when they land.
   const settings = useMemo(
-    () => ({ quality, resize: (SIZES.find((s) => s.id === sizeId) ?? SIZES[0]).resize }),
-    [quality, sizeId],
+    () => ({ quality, resize: selectedSize.resize }),
+    [quality, selectedSize],
   );
   const settingsRef = useRef(settings);
   settingsRef.current = settings;
@@ -284,7 +322,7 @@ function ImageConverter() {
           max={100}
           value={quality}
           onChange={(e) => setQuality(Number(e.target.value))}
-          style={{ flex: 1 }}
+          style={{ flex: 1, accentColor: "#3b82f6", colorScheme: "dark" }}
         />
         <span
           style={{
@@ -299,46 +337,56 @@ function ImageConverter() {
         </span>
       </div>
       <div
-        style={{
-          ...panel,
-          padding: "12px 16px",
-          marginBottom: 12,
-          display: "flex",
-          alignItems: "center",
-          gap: 14,
-        }}
+        role="radiogroup"
+        aria-label="Size"
+        style={{ ...panel, padding: "12px 16px", marginBottom: 12 }}
       >
-        <label
-          htmlFor="webp-size"
-          style={{ color: "#e2e8f0", fontSize: 13, fontWeight: 600, whiteSpace: "nowrap" }}
-        >
+        <div style={{ color: "#e2e8f0", fontSize: 13, fontWeight: 600, marginBottom: 10 }}>
           Size
-        </label>
-        <select
-          id="webp-size"
-          value={sizeId}
-          onChange={(e) => setSizeId(e.target.value)}
-          style={{
-            flex: 1,
-            background: "#0f172a",
-            border: "1px solid #334155",
-            color: "#f1f5f9",
-            borderRadius: 6,
-            padding: "7px 10px",
-            fontSize: 13,
-          }}
-        >
-          {SIZES.map((s) => (
-            <option key={s.id} value={s.id}>
-              {s.label}
-            </option>
-          ))}
-        </select>
+        </div>
+        {SIZE_GROUPS.map((group) => (
+          <div
+            key={group}
+            style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 8 }}
+          >
+            <span style={{ color: "#64748b", fontSize: 12, width: 52, flexShrink: 0 }}>
+              {group}
+            </span>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+              {SIZES.filter((s) => s.group === group).map((s) => {
+                const on = s.id === sizeId;
+                return (
+                  <button
+                    key={s.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={on}
+                    onClick={() => setSizeId(s.id)}
+                    title={s.hint}
+                    style={{
+                      background: on ? "#1e40af" : "#0f172a",
+                      color: on ? "#fff" : "#cbd5e1",
+                      border: `1px solid ${on ? "#3b82f6" : "#334155"}`,
+                      borderRadius: 999,
+                      padding: "5px 12px",
+                      fontSize: 12,
+                      fontWeight: on ? 600 : 500,
+                      cursor: "pointer",
+                      whiteSpace: "nowrap",
+                    }}
+                  >
+                    {s.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        ))}
+        <div style={{ color: "#94a3b8", fontSize: 12, marginTop: 2 }}>{selectedSize.hint}</div>
       </div>
       <div style={{ color: "#64748b", fontSize: 12, margin: "0 0 16px" }}>
         Quality {WEBP_QUALITY * 100} looks the same as the original for most images; lower is
-        smaller with more visible loss. Max width never enlarges a smaller image; crops are taken
-        from the centre.
+        smaller with more visible loss.
       </div>
 
       {/* Drop zone */}
