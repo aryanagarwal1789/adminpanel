@@ -19,6 +19,7 @@ import { Route as AdminSeoRouteImport } from './routes/admin/seo'
 import { Route as AdminSectionsRouteImport } from './routes/admin/sections'
 import { Route as AdminProductsRouteImport } from './routes/admin/products'
 import { Route as AdminMediaRouteImport } from './routes/admin/media'
+import { Route as AdminImageConverterRouteImport } from './routes/admin/image-converter'
 import { Route as AdminCoursesRouteImport } from './routes/admin/courses'
 import { Route as AdminContactRouteImport } from './routes/admin/contact'
 import { Route as AdminClientsRouteImport } from './routes/admin/clients'
@@ -79,6 +80,11 @@ const AdminMediaRoute = AdminMediaRouteImport.update({
   path: '/media',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminImageConverterRoute = AdminImageConverterRouteImport.update({
+  id: '/image-converter',
+  path: '/image-converter',
+  getParentRoute: () => AdminRoute,
+} as any)
 const AdminCoursesRoute = AdminCoursesRouteImport.update({
   id: '/courses',
   path: '/courses',
@@ -136,6 +142,7 @@ export interface FileRoutesByFullPath {
   '/admin/clients': typeof AdminClientsRoute
   '/admin/contact': typeof AdminContactRoute
   '/admin/courses': typeof AdminCoursesRouteWithChildren
+  '/admin/image-converter': typeof AdminImageConverterRoute
   '/admin/media': typeof AdminMediaRoute
   '/admin/products': typeof AdminProductsRouteWithChildren
   '/admin/sections': typeof AdminSectionsRoute
@@ -155,6 +162,7 @@ export interface FileRoutesByTo {
   '/admin/branding': typeof AdminBrandingRoute
   '/admin/clients': typeof AdminClientsRoute
   '/admin/contact': typeof AdminContactRoute
+  '/admin/image-converter': typeof AdminImageConverterRoute
   '/admin/media': typeof AdminMediaRoute
   '/admin/sections': typeof AdminSectionsRoute
   '/admin/seo': typeof AdminSeoRoute
@@ -176,6 +184,7 @@ export interface FileRoutesById {
   '/admin/clients': typeof AdminClientsRoute
   '/admin/contact': typeof AdminContactRoute
   '/admin/courses': typeof AdminCoursesRouteWithChildren
+  '/admin/image-converter': typeof AdminImageConverterRoute
   '/admin/media': typeof AdminMediaRoute
   '/admin/products': typeof AdminProductsRouteWithChildren
   '/admin/sections': typeof AdminSectionsRoute
@@ -199,6 +208,7 @@ export interface FileRouteTypes {
     | '/admin/clients'
     | '/admin/contact'
     | '/admin/courses'
+    | '/admin/image-converter'
     | '/admin/media'
     | '/admin/products'
     | '/admin/sections'
@@ -218,6 +228,7 @@ export interface FileRouteTypes {
     | '/admin/branding'
     | '/admin/clients'
     | '/admin/contact'
+    | '/admin/image-converter'
     | '/admin/media'
     | '/admin/sections'
     | '/admin/seo'
@@ -238,6 +249,7 @@ export interface FileRouteTypes {
     | '/admin/clients'
     | '/admin/contact'
     | '/admin/courses'
+    | '/admin/image-converter'
     | '/admin/media'
     | '/admin/products'
     | '/admin/sections'
@@ -327,6 +339,13 @@ declare module '@tanstack/react-router' {
       path: '/media'
       fullPath: '/admin/media'
       preLoaderRoute: typeof AdminMediaRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/image-converter': {
+      id: '/admin/image-converter'
+      path: '/image-converter'
+      fullPath: '/admin/image-converter'
+      preLoaderRoute: typeof AdminImageConverterRouteImport
       parentRoute: typeof AdminRoute
     }
     '/admin/courses': {
@@ -429,6 +448,7 @@ interface AdminRouteChildren {
   AdminClientsRoute: typeof AdminClientsRoute
   AdminContactRoute: typeof AdminContactRoute
   AdminCoursesRoute: typeof AdminCoursesRouteWithChildren
+  AdminImageConverterRoute: typeof AdminImageConverterRoute
   AdminMediaRoute: typeof AdminMediaRoute
   AdminProductsRoute: typeof AdminProductsRouteWithChildren
   AdminSectionsRoute: typeof AdminSectionsRoute
@@ -442,6 +462,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminClientsRoute: AdminClientsRoute,
   AdminContactRoute: AdminContactRoute,
   AdminCoursesRoute: AdminCoursesRouteWithChildren,
+  AdminImageConverterRoute: AdminImageConverterRoute,
   AdminMediaRoute: AdminMediaRoute,
   AdminProductsRoute: AdminProductsRouteWithChildren,
   AdminSectionsRoute: AdminSectionsRoute,
