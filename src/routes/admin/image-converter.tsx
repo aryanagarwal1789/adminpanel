@@ -1,7 +1,15 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { authUploadHeaders } from "@/lib/auth";
-import { WEBP_QUALITY, canConvertToWebp, encodeWebp, formatBytes } from "@/lib/webp";
+import {
+  WEBP_QUALITY,
+  canConvertToWebp,
+  encodeWebp,
+  formatBytes,
+  type Resize,
+  type WebpResult,
+} from "@/lib/webp";
+import { makeZip } from "@/lib/zip";
 
 export const Route = createFileRoute("/admin/image-converter")({ component: ImageConverter });
 
@@ -12,13 +20,44 @@ interface Item {
   id: string;
   original: File;
   /** Undefined while converting; null when the browser couldn't convert it. */
-  webp?: File | null;
+  webp?: WebpResult | null;
   /** Object URL of the WebP, for the thumbnail and the download link. */
   previewUrl?: string;
   url?: string;
   uploading?: boolean;
   error?: string;
 }
+
+const SIZES: { id: string; label: string; resize: Resize }[] = [
+  { id: "original", label: "Original size", resize: { kind: "original" } },
+  {
+    id: "w1920",
+    label: "Max width 1920px — full-width banners",
+    resize: { kind: "fit", maxWidth: 1920 },
+  },
+  {
+    id: "w1200",
+    label: "Max width 1200px — content images",
+    resize: { kind: "fit", maxWidth: 1200 },
+  },
+  { id: "w800", label: "Max width 800px", resize: { kind: "fit", maxWidth: 800 } },
+  { id: "w400", label: "Max width 400px — thumbnails", resize: { kind: "fit", maxWidth: 400 } },
+  {
+    id: "og",
+    label: "Crop 1200×630 — OG / Twitter share image",
+    resize: { kind: "crop", width: 1200, height: 630 },
+  },
+  {
+    id: "sq1080",
+    label: "Crop 1080×1080 — square",
+    resize: { kind: "crop", width: 1080, height: 1080 },
+  },
+  {
+    id: "sq512",
+    label: "Crop 512×512 — logo / icon",
+    resize: { kind: "crop", width: 512, height: 512 },
+  },
+];
 
 const panel: React.CSSProperties = {
   background: "#1e293b",
@@ -49,13 +88,19 @@ const ghostBtn: React.CSSProperties = {
 function ImageConverter() {
   const [items, setItems] = useState<Item[]>([]);
   const [quality, setQuality] = useState(Math.round(WEBP_QUALITY * 100));
+  const [sizeId, setSizeId] = useState(SIZES[0].id);
+  const [zipping, setZipping] = useState(false);
   const [dragging, setDragging] = useState(false);
   const [skipped, setSkipped] = useState<string[]>([]);
   const [copied, setCopied] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
-  // Results from an older quality setting are dropped when they land.
-  const qualityRef = useRef(quality);
-  qualityRef.current = quality;
+  // Results from older settings are dropped when they land.
+  const settings = useMemo(
+    () => ({ quality, resize: (SIZES.find((s) => s.id === sizeId) ?? SIZES[0]).resize }),
+    [quality, sizeId],
+  );
+  const settingsRef = useRef(settings);
+  settingsRef.current = settings;
   const itemsRef = useRef(items);
   itemsRef.current = items;
 
@@ -66,7 +111,7 @@ function ImageConverter() {
   // Object URL per item, owned here rather than in state so creating and
   // revoking them stays out of state updaters.
   const urlsRef = useRef(new Map<string, string>());
-  const setPreview = useCallback((id: string, webp: File | null) => {
+  const setPreview = useCallback((id: string, webp: File | null | undefined) => {
     const old = urlsRef.current.get(id);
     if (old) URL.revokeObjectURL(old);
     urlsRef.current.delete(id);
@@ -77,12 +122,13 @@ function ImageConverter() {
   }, []);
 
   const convert = useCallback(
-    async (id: string, file: File, q: number) => {
-      const webp = await encodeWebp(file, q / 100);
-      if (qualityRef.current !== q) return;
+    async (id: string, file: File) => {
+      const s = settingsRef.current;
+      const webp = await encodeWebp(file, s.quality / 100, s.resize);
+      if (settingsRef.current !== s) return;
       if (!itemsRef.current.some((it) => it.id === id)) return;
       // A new encode means any link uploaded for the old one is stale.
-      patch(id, { webp, previewUrl: setPreview(id, webp), url: undefined, error: undefined });
+      patch(id, { webp, previewUrl: setPreview(id, webp?.file), url: undefined, error: undefined });
     },
     [patch, setPreview],
   );
@@ -101,12 +147,12 @@ function ImageConverter() {
         original,
       }));
       setItems((prev) => [...added, ...prev]);
-      added.forEach((it) => void convert(it.id, it.original, qualityRef.current));
+      added.forEach((it) => void convert(it.id, it.original));
     },
     [convert],
   );
 
-  // Re-encode everything when the quality slider settles.
+  // Re-encode everything when the quality slider or size settles.
   const firstRun = useRef(true);
   useEffect(() => {
     if (firstRun.current) {
@@ -115,10 +161,10 @@ function ImageConverter() {
     }
     const t = window.setTimeout(() => {
       setItems((prev) => prev.map((it) => ({ ...it, webp: undefined })));
-      itemsRef.current.forEach((it) => void convert(it.id, it.original, quality));
+      itemsRef.current.forEach((it) => void convert(it.id, it.original));
     }, 300);
     return () => window.clearTimeout(t);
-  }, [quality, convert]);
+  }, [settings, convert]);
 
   // Free the object URLs when leaving the page.
   useEffect(() => {
@@ -131,8 +177,8 @@ function ImageConverter() {
 
   const upload = useCallback(
     async (it: Item) => {
-      const file = it.webp;
-      if (!file) return;
+      const result = it.webp;
+      if (!result) return;
       patch(it.id, { uploading: true, error: undefined });
       // Drop the result if the image was re-encoded meanwhile: the link
       // would point at the old version, not the one on screen.
@@ -141,14 +187,14 @@ function ImageConverter() {
           prev.map((x) =>
             x.id !== it.id
               ? x
-              : x.webp === file
+              : x.webp === result
                 ? { ...x, ...p, uploading: false }
                 : { ...x, uploading: false },
           ),
         );
       try {
         const form = new FormData();
-        form.append("file", file);
+        form.append("file", result.file);
         const res = await fetch(UPLOAD_URL, {
           method: "POST",
           headers: authUploadHeaders(),
@@ -180,9 +226,29 @@ function ImageConverter() {
     [setPreview],
   );
 
+  const downloadAll = useCallback(async () => {
+    const files = itemsRef.current.flatMap((it) =>
+      it.webp ? [{ name: it.webp.file.name, data: it.webp.file }] : [],
+    );
+    if (!files.length) return;
+    setZipping(true);
+    try {
+      const url = URL.createObjectURL(await makeZip(files));
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "webp-images.zip";
+      a.click();
+      // Some browsers read the blob after click() returns; a large zip needs time.
+      window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    } finally {
+      setZipping(false);
+    }
+  }, []);
+
   const done = items.filter((it) => it.webp);
   const totalBefore = done.reduce((n, it) => n + it.original.size, 0);
-  const totalAfter = done.reduce((n, it) => n + (it.webp as File).size, 0);
+  const totalAfter = done.reduce((n, it) => n + (it.webp as WebpResult).file.size, 0);
+  const converting = items.some((it) => it.webp === undefined);
 
   return (
     <div style={{ maxWidth: 760 }}>
@@ -190,8 +256,8 @@ function ImageConverter() {
         Image Converter
       </h1>
       <p style={{ color: "#94a3b8", fontSize: 13, margin: "0 0 20px" }}>
-        Convert PNG and JPEG images to WebP to cut their size. Conversion happens in your browser —
-        download the WebP, or upload it to get a hosted link.
+        Convert PNG and JPEG images to WebP to cut their size, optionally resizing or cropping them.
+        Conversion happens in your browser — download the WebP, or upload it to get a hosted link.
       </p>
 
       {/* Quality */}
@@ -232,9 +298,47 @@ function ImageConverter() {
           {quality}
         </span>
       </div>
+      <div
+        style={{
+          ...panel,
+          padding: "12px 16px",
+          marginBottom: 12,
+          display: "flex",
+          alignItems: "center",
+          gap: 14,
+        }}
+      >
+        <label
+          htmlFor="webp-size"
+          style={{ color: "#e2e8f0", fontSize: 13, fontWeight: 600, whiteSpace: "nowrap" }}
+        >
+          Size
+        </label>
+        <select
+          id="webp-size"
+          value={sizeId}
+          onChange={(e) => setSizeId(e.target.value)}
+          style={{
+            flex: 1,
+            background: "#0f172a",
+            border: "1px solid #334155",
+            color: "#f1f5f9",
+            borderRadius: 6,
+            padding: "7px 10px",
+            fontSize: 13,
+          }}
+        >
+          {SIZES.map((s) => (
+            <option key={s.id} value={s.id}>
+              {s.label}
+            </option>
+          ))}
+        </select>
+      </div>
       <div style={{ color: "#64748b", fontSize: 12, margin: "0 0 16px" }}>
-        {WEBP_QUALITY * 100} looks the same as the original for most images. Lower is smaller with
-        more visible loss.
+        Quality {WEBP_QUALITY * 100} looks the same as the original for most images; lower is
+        smaller with more visible loss. Max width never enlarges a smaller image; crops are taken
+        from the centre.
       </div>
 
       {/* Drop zone */}
@@ -285,9 +389,35 @@ function ImageConverter() {
 
       {/* Totals */}
       {done.length > 1 && (
-        <div style={{ color: "#94a3b8", fontSize: 13, marginTop: 16 }}>
-          {done.length} images: {formatBytes(totalBefore)} → {formatBytes(totalAfter)}{" "}
-          <Saving before={totalBefore} after={totalAfter} />
+        <div
+          style={{
+            color: "#94a3b8",
+            fontSize: 13,
+            marginTop: 16,
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: 12,
+            flexWrap: "wrap",
+          }}
+        >
+          <span>
+            {done.length} images: {formatBytes(totalBefore)} → {formatBytes(totalAfter)}{" "}
+            <Saving before={totalBefore} after={totalAfter} />
+          </span>
+          <button
+            type="button"
+            onClick={() => void downloadAll()}
+            disabled={zipping || converting}
+            title={converting ? "Wait for every image to finish converting" : undefined}
+            style={{
+              ...btn,
+              opacity: zipping || converting ? 0.6 : 1,
+              cursor: zipping || converting ? "default" : "pointer",
+            }}
+          >
+            {zipping ? "Zipping…" : `Download all ${done.length} (.zip)`}
+          </button>
         </div>
       )}
 
@@ -351,8 +481,9 @@ function ImageConverter() {
                     </span>
                   ) : (
                     <>
-                      {formatBytes(it.original.size)} → {formatBytes(it.webp.size)}{" "}
-                      <Saving before={it.original.size} after={it.webp.size} />
+                      <Dimensions result={it.webp} /> · {formatBytes(it.original.size)} →{" "}
+                      {formatBytes(it.webp.file.size)}{" "}
+                      <Saving before={it.original.size} after={it.webp.file.size} />
                     </>
                   )}
                 </div>
@@ -380,7 +511,7 @@ function ImageConverter() {
               {/* actions */}
               <div style={{ display: "flex", gap: 6, flexShrink: 0 }}>
                 {it.webp && it.previewUrl && (
-                  <a href={it.previewUrl} download={it.webp.name} style={ghostBtn}>
+                  <a href={it.previewUrl} download={it.webp.file.name} style={ghostBtn}>
                     Download
                   </a>
                 )}
@@ -440,4 +571,17 @@ function Saving({ before, after }: { before: number; after: number }) {
   }
   const pct = Math.round((1 - after / before) * 100);
   return <span style={{ color: "#22c55e", fontWeight: 600 }}>−{pct}%</span>;
+}
+
+/** "2400×1600 → 1200×800", or one size when unchanged; flags a crop that had to enlarge. */
+function Dimensions({ result: r }: { result: WebpResult }) {
+  const same = r.width === r.sourceWidth && r.height === r.sourceHeight;
+  return (
+    <>
+      {same
+        ? `${r.width}×${r.height}`
+        : `${r.sourceWidth}×${r.sourceHeight} → ${r.width}×${r.height}`}
+      {r.enlarged && <span style={{ color: "#f59e0b" }}> (enlarged — source is smaller)</span>}
+    </>
+  );
 }

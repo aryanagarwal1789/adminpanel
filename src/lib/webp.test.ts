@@ -1,17 +1,18 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { encodeWebp, formatBytes, webpName } from "./webp";
+import { encodeWebp, formatBytes, placeImage, webpName } from "./webp";
 
 /** Stub the browser canvas pipeline; `out` is what canvas.toBlob yields. */
-function stubCanvas(out: Blob | null) {
+function stubCanvas(out: Blob | null, src = { width: 4, height: 3 }) {
   const close = vi.fn();
   vi.stubGlobal(
     "createImageBitmap",
-    vi.fn(async () => ({ width: 4, height: 3, close })),
+    vi.fn(async () => ({ ...src, close })),
   );
+  const drawImage = vi.fn();
   const canvas = {
     width: 0,
     height: 0,
-    getContext: () => ({ drawImage: vi.fn() }),
+    getContext: () => ({ drawImage }),
     toBlob: (cb: (b: Blob | null) => void, type: string, q: number) => {
       canvas.lastArgs = { type, q };
       cb(out);
@@ -19,7 +20,7 @@ function stubCanvas(out: Blob | null) {
     lastArgs: null as { type: string; q: number } | null,
   };
   vi.stubGlobal("document", { createElement: () => canvas });
-  return { canvas, close };
+  return { canvas, close, drawImage };
 }
 
 const png = (bytes: number, name = "logo.png") =>
@@ -41,9 +42,16 @@ describe("encodeWebp", () => {
   it("encodes a PNG as WebP at the default quality", async () => {
     const { canvas, close } = stubCanvas(new Blob([new Uint8Array(40)], { type: "image/webp" }));
     const out = await encodeWebp(png(100));
-    expect(out?.type).toBe("image/webp");
-    expect(out?.name).toBe("logo.webp");
-    expect(out?.size).toBe(40);
+    expect(out?.file.type).toBe("image/webp");
+    expect(out?.file.name).toBe("logo.webp");
+    expect(out?.file.size).toBe(40);
+    expect(out).toMatchObject({
+      width: 4,
+      height: 3,
+      sourceWidth: 4,
+      sourceHeight: 3,
+      enlarged: false,
+    });
     expect(canvas.width).toBe(4);
     expect(canvas.lastArgs).toEqual({ type: "image/webp", q: 0.85 });
     expect(close).toHaveBeenCalled();
@@ -53,15 +61,35 @@ describe("encodeWebp", () => {
     stubCanvas(new Blob([new Uint8Array(40)], { type: "image/webp" }));
     const jpg = new File([new Uint8Array(100)], "photo.jpg", { type: "image/jpeg" });
     const out = await encodeWebp(jpg);
-    expect(out?.type).toBe("image/webp");
-    expect(out?.name).toBe("photo.webp");
+    expect(out?.file.type).toBe("image/webp");
+    expect(out?.file.name).toBe("photo.webp");
   });
 
   it("returns the WebP even when it is bigger, for the converter to report", async () => {
     stubCanvas(new Blob([new Uint8Array(150)], { type: "image/webp" }));
     const out = await encodeWebp(png(100), 0.6);
-    expect(out?.size).toBe(150);
-    expect(out?.type).toBe("image/webp");
+    expect(out?.file.size).toBe(150);
+    expect(out?.file.type).toBe("image/webp");
+  });
+
+  it("draws the resized region onto a canvas of the output size", async () => {
+    const { canvas, drawImage } = stubCanvas(
+      new Blob([new Uint8Array(40)], { type: "image/webp" }),
+      {
+        width: 2400,
+        height: 1600,
+      },
+    );
+    const out = await encodeWebp(png(100), 0.85, { kind: "crop", width: 1200, height: 630 });
+    expect([canvas.width, canvas.height]).toEqual([1200, 630]);
+    expect(drawImage).toHaveBeenCalledWith(expect.anything(), 0, 170, 2400, 1260, 0, 0, 1200, 630);
+    expect(out).toMatchObject({ width: 1200, height: 630, sourceWidth: 2400, enlarged: false });
+  });
+
+  it("flags a crop that had to enlarge a small source", async () => {
+    stubCanvas(new Blob([new Uint8Array(40)], { type: "image/webp" }), { width: 300, height: 300 });
+    const out = await encodeWebp(png(100), 0.85, { kind: "crop", width: 512, height: 512 });
+    expect(out?.enlarged).toBe(true);
   });
 
   it("returns null for other file types", async () => {
@@ -84,6 +112,59 @@ describe("encodeWebp", () => {
       }),
     );
     expect(await encodeWebp(png(100))).toBeNull();
+  });
+});
+
+describe("placeImage", () => {
+  it("keeps the original size", () => {
+    expect(placeImage(800, 600, { kind: "original" })).toEqual({
+      sx: 0,
+      sy: 0,
+      sw: 800,
+      sh: 600,
+      width: 800,
+      height: 600,
+    });
+  });
+
+  it("shrinks to a max width, keeping the aspect ratio", () => {
+    expect(placeImage(4000, 3000, { kind: "fit", maxWidth: 1920 })).toEqual({
+      sx: 0,
+      sy: 0,
+      sw: 4000,
+      sh: 3000,
+      width: 1920,
+      height: 1440,
+    });
+  });
+
+  it("never enlarges to a max width", () => {
+    expect(placeImage(800, 600, { kind: "fit", maxWidth: 1920 })).toMatchObject({
+      width: 800,
+      height: 600,
+    });
+  });
+
+  it("crops a wide image from the centre, trimming the sides", () => {
+    expect(placeImage(2000, 600, { kind: "crop", width: 512, height: 512 })).toEqual({
+      sx: 700,
+      sy: 0,
+      sw: 600,
+      sh: 600,
+      width: 512,
+      height: 512,
+    });
+  });
+
+  it("crops a tall image from the centre, trimming top and bottom", () => {
+    expect(placeImage(1200, 1200, { kind: "crop", width: 1200, height: 630 })).toEqual({
+      sx: 0,
+      sy: 285,
+      sw: 1200,
+      sh: 630,
+      width: 1200,
+      height: 630,
+    });
   });
 });
 
