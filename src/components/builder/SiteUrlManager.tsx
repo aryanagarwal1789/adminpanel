@@ -169,8 +169,10 @@ export function SiteUrlManager({ pages, activePageId, onSelectPage, onPageChange
 
   const busy = otp?.submitting ?? false;
 
-  const PageRow = ({ p }: { p: Page }) => (
-    <div className={`flex flex-col gap-1 px-2 py-1.5 rounded ${activePageId === p.id ? "bg-slate-800" : "hover:bg-slate-800/50"}`}>
+  // A render function, not a component: a component declared in here would be
+  // a new type every render, remounting the row and dropping slug input focus.
+  const renderPageRow = (p: Page) => (
+    <div key={p.id} className={`flex flex-col gap-1 px-2 py-1.5 rounded ${activePageId === p.id ? "bg-slate-800" : "hover:bg-slate-800/50"}`}>
       <button onClick={() => onSelectPage(p.id)} className="text-left text-xs text-slate-200 truncate">{p.name}</button>
       <div className="flex gap-1">
         <select
@@ -217,7 +219,7 @@ export function SiteUrlManager({ pages, activePageId, onSelectPage, onPageChange
       <div>
         <div className="text-[10px] font-semibold uppercase tracking-wide text-slate-500 px-1 mb-1">Root · /</div>
         <div className="flex flex-col gap-1">
-          {pagesIn(null).map((p) => <PageRow key={p.id} p={p} />)}
+          {pagesIn(null).map(renderPageRow)}
           {pagesIn(null).length === 0 && <div className="text-[11px] text-slate-600 px-1">No pages</div>}
         </div>
       </div>
@@ -238,7 +240,7 @@ export function SiteUrlManager({ pages, activePageId, onSelectPage, onPageChange
               className="text-[10px] text-red-400 hover:text-red-300 disabled:opacity-40">del</button>
           </div>
           <div className="flex flex-col gap-1">
-            {pagesIn(b.bucketId).map((p) => <PageRow key={p.id} p={p} />)}
+            {pagesIn(b.bucketId).map(renderPageRow)}
             {pagesIn(b.bucketId).length === 0 && <div className="text-[11px] text-slate-600 px-1">Empty — move a page here</div>}
           </div>
         </div>

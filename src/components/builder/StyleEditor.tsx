@@ -227,7 +227,8 @@ export function StyleEditor({
 function PaddingDiagram({ style, update }: { style: BlockStyle; update: (p: Partial<BlockStyle>) => void }) {
   const cell = "w-full text-xs rounded px-1.5 py-1 bg-slate-800 border border-slate-700 text-white text-center outline-none focus:border-blue-500";
   const labelCls = "text-[10px] text-slate-400 mb-0.5";
-  const Input = ({ k }: { k: "paddingTop" | "paddingRight" | "paddingBottom" | "paddingLeft" }) => (
+  // A render function, not a nested component, so the input keeps focus while typing.
+  const input = (k: "paddingTop" | "paddingRight" | "paddingBottom" | "paddingLeft") => (
     <input
       type="number"
       className={cell}
@@ -241,24 +242,24 @@ function PaddingDiagram({ style, update }: { style: BlockStyle; update: (p: Part
         <div />
         <div>
           <div className={labelCls + " text-center"}>Top</div>
-          <Input k="paddingTop" />
+          {input("paddingTop")}
         </div>
         <div />
         <div>
           <div className={labelCls}>Left</div>
-          <Input k="paddingLeft" />
+          {input("paddingLeft")}
         </div>
         <div className="h-14 border-2 border-dashed border-slate-600 rounded flex items-center justify-center text-[10px] text-slate-500">
           T/R/B/L
         </div>
         <div>
           <div className={labelCls}>Right</div>
-          <Input k="paddingRight" />
+          {input("paddingRight")}
         </div>
         <div />
         <div>
           <div className={labelCls + " text-center"}>Bottom</div>
-          <Input k="paddingBottom" />
+          {input("paddingBottom")}
         </div>
         <div />
       </div>
