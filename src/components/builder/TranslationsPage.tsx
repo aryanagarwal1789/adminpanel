@@ -7,6 +7,7 @@ import { BLOCK_LABELS, type BlockType } from "./types";
 import {
   mergePageStrings,
   applyPageTranslations,
+  exportableRows,
   tryParseRichDoc,
   type TransRow,
   type TranslatableBlock,
@@ -37,18 +38,6 @@ const EXPORT_HEADERS = {
   english: "English (Original)",
   key: "Key",
 } as const;
-
-// Navbar/footer repeat on nearly every page — they're meant to be translated
-// ONCE via the "_globals" page instead, so a per-page export would just be the
-// same handful of strings duplicated across dozens of files. Excluded from the
-// Excel export only — still fully editable here in /translations like any
-// other block, this just keeps the exported sheet to per-page copy.
-const GLOBAL_CHROME_BLOCK_TYPES = new Set<string>([
-  "slick-sc-navbar",
-  "slick-sc-footer",
-  "slick-sc-footer-v2",
-  "slick-footer-complex",
-]);
 
 interface ImportPreview {
   // key -> new value ("" means clear back to English)
@@ -340,15 +329,6 @@ export function TranslationsPage() {
   };
 
   // ── Export to Excel ─────────────────────────────────────────────────────
-  // blockId -> type, so export can drop navbar/footer rows without needing
-  // `type` added to TransRow itself (shared/dependency-free util — see
-  // i18n-walk.ts's own comments on why it stays that way).
-  const blockTypeById = useMemo(() => {
-    const m = new Map<string, string>();
-    for (const b of blocks) m.set(b.id, b.type);
-    return m;
-  }, [blocks]);
-
   // Excel's hard per-cell limit (XLSX spec) is 32,767 characters — SheetJS
   // throws if anything exceeds it. Raw HTML-embed blocks (e.g. a full
   // standalone <html> doc with an inline base64 image) can run past 100KB, so
@@ -361,19 +341,12 @@ export function TranslationsPage() {
   // One row per row shown in the editor (not deduped by English text, so it's
   // a 1:1 mirror of what's on screen) — includes whatever is in `bundle` right
   // now, saved or not, so an in-progress review session exports faithfully.
-  // Navbar/footer excluded — see GLOBAL_CHROME_BLOCK_TYPES — EXCEPT when the
-  // page being exported IS "_globals" itself: that's the one place navbar/
-  // footer copy actually lives, so excluding it there would leave it with no
-  // export at all.
+  // Blocks linked to a "_globals" component are left out (see exportableRows);
+  // a page's own navbar/footer is exported like any other block.
   const exportTranslations = () => {
     try {
-      const isGlobalsPage = pageKey === "_globals";
       let oversizedCount = 0;
-      const exportRows = rows.filter((r) => {
-        if (!isGlobalsPage) {
-          const type = blockTypeById.get(r.blockId);
-          if (type && GLOBAL_CHROME_BLOCK_TYPES.has(type)) return false;
-        }
+      const exportRows = exportableRows(rows, blocks, pageKey === "_globals").filter((r) => {
         const translation = plainTextFor(bundle[r.key]);
         if (r.english.length > EXCEL_CELL_LIMIT || translation.length > EXCEL_CELL_LIMIT) {
           oversizedCount++;

@@ -109,6 +109,41 @@ export interface TranslatableBlock {
   // Locales this block is hidden in, independent of `hidden`. Missing/empty =
   // visible in every locale.
   hiddenLocales?: string[];
+  // Set when the block is linked to a "_globals" component: the live site then
+  // renders the global's copy (and its translations) instead of this block's.
+  globalId?: string;
+}
+
+// Fields a linked global keeps from the page's own block, by block type: the
+// footer's "Dare to Compare" box is written per product. Mirrors the site's
+// PAGE_OWNED_GLOBAL_FIELDS (Salescode-self-serve `src/lib/allPages.ts`, which
+// keeps these fields from the page when it sets any of them).
+export const PAGE_OWNED_GLOBAL_FIELDS: Record<string, (key: string) => boolean> = {
+  "slick-sc-footer-v2": (k) => k === "showDtc" || k.startsWith("dtc"),
+};
+
+// Rows for the Excel export. A block linked to a "_globals" component is left
+// out (its copy is translated once on "_globals"), except the page-owned fields
+// it still renders from the page; everything else, including a page's own
+// navbar/footer, is exported. Exporting "_globals" keeps every row.
+export function exportableRows(
+  rows: TransRow[],
+  blocks: TranslatableBlock[],
+  isGlobalsPage: boolean,
+): TransRow[] {
+  if (isGlobalsPage) return rows;
+  // linked block id -> which of its top-level fields stay on the page (none if the page sets none).
+  const linked = new Map<string, (key: string) => boolean>();
+  for (const b of blocks) {
+    if (!b.globalId) continue;
+    const owned = PAGE_OWNED_GLOBAL_FIELDS[b.type];
+    const pageOwnsSome = !!owned && Object.keys(b.fields ?? {}).some(owned);
+    linked.set(b.id, pageOwnsSome ? owned : () => false);
+  }
+  return rows.filter((r) => {
+    const owned = linked.get(r.blockId);
+    return !owned || owned(r.path.split(".")[0]);
+  });
 }
 
 export interface TransRow {

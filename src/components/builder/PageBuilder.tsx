@@ -26,6 +26,7 @@ import {
 import { getMyDraft, saveMyDraft, authJsonHeaders } from "@/lib/builder-drafts";
 import { getAuth } from "@/lib/auth";
 import { OVERLAY_LOCALES } from "@/lib/i18n-images";
+import { PAGE_OWNED_GLOBAL_FIELDS } from "@/lib/i18n-walk";
 
 // Per-block locale-visibility toggle needs English too (e.g. "hide this in
 // English but show it in Spanish") — unlike OVERLAY_LOCALES (translation-only
@@ -2055,6 +2056,15 @@ export function PageBuilder() {
                     </button>
                   </div>
                   <div className="text-base font-semibold text-white leading-tight">{BLOCK_LABELS[selectedBlock.type]}</div>
+                  {/* A linked block renders the "_globals" copy on the live site, so edits here don't show there. */}
+                  {selectedBlock.globalId && (
+                    <div className="mt-2 rounded-md border border-amber-500/40 bg-amber-500/10 px-2.5 py-2 text-[11px] leading-snug text-amber-200">
+                      Linked to 🌐 Global Components: the live site shows the shared version, so changes here won't appear
+                      {PAGE_OWNED_GLOBAL_FIELDS[selectedBlock.type]
+                        ? ", except the Dare to Compare box, which stays per page. Edit the rest on the Global Components page."
+                        : ". Edit it on the Global Components page."}
+                    </div>
+                  )}
                 </div>
                 <div className="flex border-b border-slate-800">
                   {([
